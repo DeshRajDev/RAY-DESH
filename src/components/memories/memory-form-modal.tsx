@@ -23,7 +23,14 @@ import { mediaService } from '@/services/media.service';
 import { ApiClient } from '@/services/api/client';
 import { Modal } from '@/components/ui/modal';
 import { MediaPickerModal } from '@/components/media/MediaPickerModal';
-import { DEFAULT_JOURNEY_START_DATE, diffDaysBetweenYMD, getISTYMD } from '@/lib/daily-thoughts';
+
+function getTodayYMD(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 export const MEMORY_FORM_CATEGORIES: Exclude<MemoryCategory, 'All'>[] = [
   'Photos',
@@ -57,10 +64,10 @@ interface MemoryFormModalProps {
 }
 
 function toInputDateYMD(isoOrDate?: string): string {
-  if (!isoOrDate) return getISTYMD();
+  if (!isoOrDate) return getTodayYMD();
   if (/^\d{4}-\d{2}-\d{2}$/.test(isoOrDate)) return isoOrDate;
   const d = new Date(isoOrDate);
-  if (isNaN(d.getTime())) return getISTYMD();
+  if (isNaN(d.getTime())) return getTodayYMD();
   return d.toISOString().slice(0, 10);
 }
 
@@ -105,19 +112,9 @@ function MemoryFormModalInner({
   const [title, setTitle] = useState(() => initialMemory?.title || '');
   const [description, setDescription] = useState(() => initialMemory?.description || '');
   const [dateYMD, setDateYMD] = useState(() =>
-    initialMemory ? toInputDateYMD(initialMemory.date) : getISTYMD()
+    initialMemory ? toInputDateYMD(initialMemory.date) : getTodayYMD()
   );
   const [time, setTime] = useState(() => initialMemory?.time || '');
-  const [dayNumberInput, setDayNumberInput] = useState(() => {
-    if (initialMemory) {
-      return typeof initialMemory.dayNumber === 'number' && initialMemory.dayNumber >= 1
-        ? String(initialMemory.dayNumber)
-        : '';
-    }
-    const todayYMD = getISTYMD();
-    const computed = diffDaysBetweenYMD(todayYMD, DEFAULT_JOURNEY_START_DATE) + 1;
-    return computed >= 1 ? String(computed) : '';
-  });
   const [category, setCategory] = useState<Exclude<MemoryCategory, 'All'>>(() =>
     initialMemory?.category && initialMemory.category !== 'All'
       ? initialMemory.category
@@ -157,24 +154,8 @@ function MemoryFormModalInner({
   const replaceFileInputRef = useRef<HTMLInputElement>(null);
   const replaceTargetIdxRef = useRef<number | null>(null);
 
-  const handleAutoComputeDay = () => {
-    if (!dateYMD) return;
-    const computed = diffDaysBetweenYMD(dateYMD, DEFAULT_JOURNEY_START_DATE) + 1;
-    if (computed >= 1) {
-      setDayNumberInput(String(computed));
-    } else {
-      setDayNumberInput('');
-    }
-  };
-
   const handleDateChange = (nextDate: string) => {
     setDateYMD(nextDate);
-    if (!isEditMode && nextDate) {
-      const computed = diffDaysBetweenYMD(nextDate, DEFAULT_JOURNEY_START_DATE) + 1;
-      if (computed >= 1) {
-        setDayNumberInput(String(computed));
-      }
-    }
   };
 
   const uploadDeviceFiles = async (files: File[], replaceIndex?: number) => {
@@ -340,16 +321,6 @@ function MemoryFormModalInner({
       return;
     }
 
-    let parsedDay: number | null = null;
-    if (dayNumberInput.trim() !== '') {
-      const n = Number(dayNumberInput.trim());
-      if (!Number.isInteger(n) || n < 1) {
-        setErrorMsg('Relationship day number must be a whole number (1 or greater).');
-        return;
-      }
-      parsedDay = n;
-    }
-
     const tagsArray = Array.from(
       new Set(
         tagsInput
@@ -364,7 +335,6 @@ function MemoryFormModalInner({
       description: description.trim(),
       date: new Date(`${dateYMD}T00:00:00.000Z`).toISOString(),
       time: time.trim(),
-      dayNumber: parsedDay,
       location: location.trim(),
       category,
       mediaUrls: mediaItems.map((m) => m.url),
@@ -404,8 +374,8 @@ function MemoryFormModalInner({
         title={isEditMode ? 'Edit Memory' : 'Preserve a New Memory'}
         description={
           isEditMode
-            ? 'Update story details, dates, day number, or photographs. Original creation timestamp stays preserved.'
-            : 'Add your own story, relationship day, date, and real photographs from your device or online URL.'
+            ? 'Update story details, date, time, or photographs. Original creation timestamp stays preserved.'
+            : 'Add your own story, date, and real photographs from your device or online URL.'
         }
       >
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -432,8 +402,8 @@ function MemoryFormModalInner({
             />
           </div>
 
-          {/* Date, Optional Time & Day Number */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {/* Date & Optional Time */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label className="text-xs text-[#AAAAAA] flex items-center gap-1">
                 <Calendar className="h-3 w-3" />
@@ -457,27 +427,6 @@ function MemoryFormModalInner({
                 type="time"
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
-                className="clay-input w-full h-10 px-3 text-xs text-white"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <label className="text-xs text-[#AAAAAA]">Day Number</label>
-                <button
-                  type="button"
-                  onClick={handleAutoComputeDay}
-                  className="text-[10px] font-mono text-[#888888] hover:text-white underline"
-                >
-                  From date
-                </button>
-              </div>
-              <input
-                type="number"
-                min={1}
-                value={dayNumberInput}
-                onChange={(e) => setDayNumberInput(e.target.value)}
-                placeholder="e.g. 1 - 70+"
                 className="clay-input w-full h-10 px-3 text-xs text-white"
               />
             </div>

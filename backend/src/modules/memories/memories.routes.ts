@@ -52,7 +52,6 @@ const createMemorySchema = z.object({
       .min(4, 'Valid date is required')
       .refine((v) => !isNaN(new Date(v).getTime()), 'Invalid memory date'),
     time: z.string().trim().max(40).optional().default(''),
-    dayNumber: z.union([z.coerce.number().int().min(1), z.null()]).optional(),
     location: z.string().trim().max(200).optional().default(''),
     category: z.enum(MEMORY_CATEGORIES).optional().default('Photos'),
     mediaUrls: z.array(persistentUrlSchema).max(30).optional().default([]),
@@ -78,7 +77,6 @@ const updateMemorySchema = z.object({
       .refine((v) => !isNaN(new Date(v).getTime()), 'Invalid memory date')
       .optional(),
     time: z.string().trim().max(40).optional(),
-    dayNumber: z.union([z.coerce.number().int().min(1), z.null()]).optional(),
     location: z.string().trim().max(200).optional(),
     category: z.enum(MEMORY_CATEGORIES).optional(),
     mediaUrls: z.array(persistentUrlSchema).max(30).optional(),
@@ -244,7 +242,6 @@ router.post(
         description = '',
         date,
         time = '',
-        dayNumber = null,
         location = '',
         category = 'Photos',
         mediaUrls = [],
@@ -261,7 +258,6 @@ router.post(
         description,
         date: new Date(date).toISOString(),
         time,
-        dayNumber: dayNumber ?? null,
         location,
         category,
         mediaUrls: media.mediaUrls,
@@ -309,7 +305,6 @@ router.patch(
       if (req.body.description !== undefined) updates.description = req.body.description;
       if (req.body.date !== undefined) updates.date = new Date(req.body.date).toISOString();
       if (req.body.time !== undefined) updates.time = req.body.time;
-      if (req.body.dayNumber !== undefined) updates.dayNumber = req.body.dayNumber;
       if (req.body.location !== undefined) updates.location = req.body.location;
       if (req.body.category !== undefined) updates.category = req.body.category;
       if (req.body.tags !== undefined) {

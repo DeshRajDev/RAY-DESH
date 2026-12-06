@@ -130,7 +130,6 @@ export default function MemoriesPage() {
       m.title.toLowerCase().includes(q) ||
       (m.description || '').toLowerCase().includes(q) ||
       (m.location || '').toLowerCase().includes(q) ||
-      (m.dayNumber ? `day ${m.dayNumber}`.includes(q) : false) ||
       (m.tags || []).some((t) => t.toLowerCase().includes(q))
     );
   });
@@ -188,7 +187,7 @@ export default function MemoriesPage() {
           <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#666666]" />
           <input
             type="text"
-            placeholder="Search memories, Day 1, tags..."
+            placeholder="Search memories, places, tags..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="clay-input w-full h-9 pl-9 pr-3 text-xs placeholder-[#666666]"
@@ -216,7 +215,7 @@ export default function MemoriesPage() {
           title="No memories yet in this category"
           description={
             canManage
-              ? 'Add your own memory with photos, date, day number, and story whenever you are ready.'
+              ? 'Add your own memory with photos, date, and story whenever you are ready.'
               : 'Memories added by Desh will appear here for you to revisit anytime.'
           }
           actionText={canManage ? 'Add Memory' : undefined}
@@ -305,7 +304,7 @@ export default function MemoriesPage() {
                     </button>
                   </div>
 
-                  {/* Category & Day Pills */}
+                  {/* Category Pill */}
                   <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5 max-w-[65%]">
                     <span
                       className={`inline-flex items-center gap-1 rounded-full backdrop-blur-md px-2.5 py-0.5 text-[10px] font-mono border ${
@@ -317,11 +316,6 @@ export default function MemoriesPage() {
                       {isSpecialMoment && <Sparkles className="h-2.5 w-2.5" />}
                       <span>{memory.category}</span>
                     </span>
-                    {typeof memory.dayNumber === 'number' && memory.dayNumber >= 1 && (
-                      <span className="rounded-full bg-white text-black px-2 py-0.5 text-[10px] font-mono font-semibold">
-                        Day {memory.dayNumber}
-                      </span>
-                    )}
                   </div>
 
                   {/* Multi-photo indicator */}

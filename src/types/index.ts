@@ -126,7 +126,6 @@ export interface Memory {
   description: string;
   date: string; // ISO string
   time?: string;
-  dayNumber?: number | null;
   location?: string;
   category: MemoryCategory;
   mediaUrls: string[];

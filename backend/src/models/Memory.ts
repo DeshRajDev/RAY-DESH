@@ -17,7 +17,6 @@ export interface IMemory extends Document {
   description: string;
   date: string;
   time?: string;
-  dayNumber?: number | null;
   location?: string;
   category: MemoryCategory;
   mediaUrls: string[];
@@ -41,7 +40,6 @@ const memorySchema = new Schema<IMemory>(
     description: { type: String, default: '' },
     date: { type: String, required: true },
     time: { type: String, default: '', trim: true },
-    dayNumber: { type: Number, default: null, min: 1 },
     location: { type: String, default: '' },
     category: {
       type: String,

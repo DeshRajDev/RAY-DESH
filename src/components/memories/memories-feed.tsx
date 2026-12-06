@@ -451,11 +451,6 @@ function MemoryFeedCard({
               <span className="font-serif text-sm text-white font-normal truncate">
                 {authorName}
               </span>
-              {typeof memory.dayNumber === 'number' && memory.dayNumber >= 1 && (
-                <span className="rounded-full bg-white text-black px-2 py-0.5 text-[10px] font-mono font-semibold">
-                  Day {memory.dayNumber}
-                </span>
-              )}
               <span className="text-[10px] font-mono text-[#666666]">•</span>
               <span className="text-[11px] font-mono text-[#888888] shrink-0">
                 {formatDate(memory.date, 'short')}

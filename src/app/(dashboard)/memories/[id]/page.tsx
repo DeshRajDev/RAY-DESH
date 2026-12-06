@@ -259,11 +259,6 @@ export default function MemoryDetailPage() {
                 {isSpecialMoment && <Sparkles className="h-3 w-3" />}
                 <span>{memory.category}</span>
               </span>
-              {typeof memory.dayNumber === 'number' && memory.dayNumber >= 1 && (
-                <span className="rounded-full bg-white text-black px-2.5 py-0.5 text-[11px] font-mono font-semibold">
-                  Day {memory.dayNumber}
-                </span>
-              )}
               <span className="text-xs font-mono text-[#777777]">
                 Preserved on {formatDate(memory.createdAt, 'medium')}
               </span>

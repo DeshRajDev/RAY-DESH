@@ -9,7 +9,6 @@ export interface SaveMemoryPayload {
   description: string;
   date: string;
   time?: string;
-  dayNumber?: number | null;
   location?: string;
   category: Exclude<MemoryCategory, 'All'>;
   mediaUrls: string[];
@@ -79,18 +78,12 @@ class MemoryService {
       ? item.likedBy.map((id: any) => String(id))
       : [];
 
-    const parsedDayNumber =
-      typeof item.dayNumber === 'number' && item.dayNumber >= 1
-        ? item.dayNumber
-        : null;
-
     return {
       id: item.id || item._id,
       title: item.title || '',
       description: item.description || '',
       date: item.date || new Date().toISOString(),
       time: item.time || '',
-      dayNumber: parsedDayNumber,
       location: item.location || '',
       category: item.category || 'Photos',
       mediaUrls: mediaUrls.length > 0 ? mediaUrls : coverUrl ? [coverUrl] : [],
