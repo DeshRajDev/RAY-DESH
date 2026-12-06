@@ -29,8 +29,9 @@ interface AppContextType {
     description?: string;
     date?: string;
     location?: string;
+    captions?: string[];
   } | null;
-  openMediaViewer: (urls: string[], initialIndex?: number, meta?: { title?: string; description?: string; date?: string; location?: string }) => void;
+  openMediaViewer: (urls: string[], initialIndex?: number, meta?: { title?: string; description?: string; date?: string; location?: string; captions?: string[] }) => void;
   closeMediaViewer: () => void;
   // Command Palette
   isCommandPaletteOpen: boolean;
@@ -193,7 +194,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const openMediaViewer = useCallback((
     urls: string[], 
     initialIndex: number = 0, 
-    meta?: { title?: string; description?: string; date?: string; location?: string }
+    meta?: { title?: string; description?: string; date?: string; location?: string; captions?: string[] }
   ) => {
     setActiveMedia({
       isOpen: true,

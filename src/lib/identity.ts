@@ -94,3 +94,11 @@ export function resolveAuthorAvatar(
   const author = resolveAuthor(identifier, currentUser, partnerUser);
   return author.avatar || fallbackAvatar || '';
 }
+
+/**
+ * Only Desh (partner1) holds admin edit/create permissions for Daily Thoughts.
+ */
+export function isDeshAdmin(user: User | null | undefined): boolean {
+  if (!user) return false;
+  return user.role === 'partner1' && user.name.trim().toLowerCase() === 'desh';
+}

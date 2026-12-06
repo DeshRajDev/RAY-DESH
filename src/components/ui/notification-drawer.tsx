@@ -3,7 +3,7 @@
 import React from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Check, Bell, Heart, Camera, Music, MapPin, Cake, Mail, CheckSquare } from 'lucide-react';
+import { X, Check, Bell, Heart, Camera, Music, MapPin, Cake, Mail, CheckSquare, Cloud } from 'lucide-react';
 import { useApp } from '@/stores/app-context';
 import { formatDate } from '@/lib/date-utils';
 
@@ -34,6 +34,8 @@ export function NotificationDrawer() {
         return <Mail className="h-4 w-4 text-white" />;
       case 'bucket_completed':
         return <CheckSquare className="h-4 w-4 text-white" />;
+      case 'daily_thought':
+        return <Cloud className="h-4 w-4 text-white" />;
       default:
         return <Bell className="h-4 w-4 text-white" />;
     }

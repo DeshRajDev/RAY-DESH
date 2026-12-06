@@ -38,3 +38,42 @@ export function requireCouple(
 
   next();
 }
+
+/**
+ * Restricts administrative Daily Thoughts edits and creation strictly to Desh (partner1).
+ */
+export function requireDeshAdmin(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): void {
+  if (!req.user || !req.couple) {
+    sendError(res, 'Authentication required.', 401, 'UNAUTHORIZED', undefined, req.requestId);
+    return;
+  }
+
+  const p1 = (
+    req.couple.partner1Id?._id ||
+    req.couple.partner1Id ||
+    (req.couple as any).partner1?._id ||
+    (req.couple as any).partner1 ||
+    ''
+  ).toString();
+
+  const isPartner1 = req.user.role === 'partner1' && p1 === req.user.id;
+  const isDeshName = req.user.name.trim().toLowerCase() === 'desh';
+
+  if (!isPartner1 || !isDeshName) {
+    sendError(
+      res,
+      'Forbidden: Only Desh is authorized to edit or add daily thoughts.',
+      403,
+      'FORBIDDEN',
+      undefined,
+      req.requestId
+    );
+    return;
+  }
+
+  next();
+}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useSyncExternalStore } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { Sidebar } from './sidebar';
 import { MobileNav } from './mobile-nav';
@@ -19,40 +19,45 @@ import { Heart, Lock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AnimatePresence } from 'framer-motion';
 
+const emptySubscribe = () => () => {};
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const { isAuthenticated, floatingHearts, user, partner } = useApp();
 
-  const [showEntrance, setShowEntrance] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      return sessionStorage.getItem('ray_intro_shown') !== 'true';
-    }
-    return false;
-  });
+  const hasMounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+  const [entranceDismissed, setEntranceDismissed] = useState(false);
+  const [birthdayEntranceDismissed, setBirthdayEntranceDismissed] = useState(false);
+  const [birthdayActiveFromServer, setBirthdayActiveFromServer] = useState(false);
 
-  const [showBirthdayEntrance, setShowBirthdayEntrance] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      const istStatus = calculateLocalISTBirthdayStatus();
-      if (istStatus.isBirthdayActive) {
-        return sessionStorage.getItem('ray_birthday_entrance_shown_2026') !== 'true';
-      }
-    }
-    return false;
-  });
+  const showBirthdayEntrance =
+    hasMounted &&
+    !birthdayEntranceDismissed &&
+    (birthdayActiveFromServer || calculateLocalISTBirthdayStatus().isBirthdayActive) &&
+    sessionStorage.getItem('ray_birthday_entrance_shown_2026') !== 'true';
 
-  // Watch for midnight IST transition in real-time
+  const showEntrance =
+    hasMounted &&
+    !entranceDismissed &&
+    !showBirthdayEntrance &&
+    sessionStorage.getItem('ray_intro_shown') !== 'true';
+
+  // Watch for authoritative birthday status and midnight IST transition
   useEffect(() => {
     fetchAuthoritativeBirthdayStatus().then(status => {
-      if (status.isBirthdayActive && typeof window !== 'undefined') {
-        if (sessionStorage.getItem('ray_birthday_entrance_shown_2026') !== 'true') {
-          setShowBirthdayEntrance(true);
-        }
+      if (status.isBirthdayActive) {
+        setBirthdayActiveFromServer(true);
       }
     });
 
     const unwatch = watchForMidnightTransition(() => {
-      setShowBirthdayEntrance(true);
+      setBirthdayActiveFromServer(true);
+      setBirthdayEntranceDismissed(false);
       router.push('/birthday');
     });
 
@@ -63,16 +68,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isReels = pathname === '/reels';
 
   useEffect(() => {
-    // Avoid premature redirect if token exists in localStorage (waiting for hydration)
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('couple_auth_token') || localStorage.getItem('auth_token')) : null;
+    if (!hasMounted) return;
+    const token = localStorage.getItem('couple_auth_token') || localStorage.getItem('auth_token');
     if (!isAuthenticated && !token) {
       router.replace('/login');
     }
-  }, [isAuthenticated, router]);
+  }, [hasMounted, isAuthenticated, router]);
 
-  const hasLocalToken = typeof window !== 'undefined' && Boolean(localStorage.getItem('couple_auth_token') || localStorage.getItem('auth_token'));
+  const hasLocalToken =
+    hasMounted &&
+    Boolean(localStorage.getItem('couple_auth_token') || localStorage.getItem('auth_token'));
 
-  if (!isAuthenticated && !hasLocalToken) {
+  if (!hasMounted || (!isAuthenticated && !hasLocalToken)) {
     return (
       <div className="flex h-screen h-dvh w-full items-center justify-center bg-[#050505] text-[#E5E5E5] p-4">
         <div className="flex flex-col items-center gap-3 text-center">
@@ -91,8 +98,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <>
       {/* 1. Standard App Entrance (Only on regular days) */}
       <AnimatePresence>
-        {showEntrance && !showBirthdayEntrance && (
-          <RayEntrance onComplete={() => setShowEntrance(false)} />
+        {showEntrance && (
+          <RayEntrance onComplete={() => setEntranceDismissed(true)} />
         )}
       </AnimatePresence>
 
@@ -106,7 +113,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               if (typeof window !== 'undefined') {
                 sessionStorage.setItem('ray_birthday_entrance_shown_2026', 'true');
               }
-              setShowBirthdayEntrance(false);
+              setBirthdayEntranceDismissed(true);
               router.push('/birthday');
             }}
           />

@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
 import { 
   Heart, 
   Sparkles, 
@@ -15,9 +14,7 @@ import {
   Compass, 
   Mail, 
   ArrowRight, 
-  Play, 
-  MapPin, 
-  Clock 
+  Play 
 } from 'lucide-react';
 import { useApp } from '@/stores/app-context';
 import { RelationshipTimer } from '@/components/ui/relationship-timer';
@@ -33,6 +30,9 @@ import { letterService } from '@/services/letter.service';
 import { Memory, Message, DateEvent, BucketListItem, Song, LoveLetter } from '@/types';
 import { BirthdayCelebrationHome } from '@/components/birthday/BirthdayCelebrationHome';
 import { calculateLocalISTBirthdayStatus } from '@/lib/birthday-ist';
+import { MemoriesFeed } from '@/components/memories/memories-feed';
+import { DailyThoughtCloudCard } from '@/components/daily-thoughts/daily-thought-cloud-card';
+import { ApiClient } from '@/services/api/client';
 
 export default function DashboardPage() {
   const { user, partner, couple, openMediaViewer, playSong, triggerHeartEffect } = useApp();
@@ -75,6 +75,16 @@ export default function DashboardPage() {
     const unsubSongs = musicService.subscribe(setSongs);
     const unsubLetters = letterService.subscribe(setLetters);
 
+    const revalidateMemories = () => {
+      if (document.visibilityState === 'visible') {
+        void memoryService.getMemories().then(res => {
+          if (res.data) setMemories(res.data);
+        });
+      }
+    };
+    window.addEventListener('focus', revalidateMemories);
+    document.addEventListener('visibilitychange', revalidateMemories);
+
     return () => {
       clearInterval(interval);
       unsubChat();
@@ -83,6 +93,8 @@ export default function DashboardPage() {
       unsubBucket();
       unsubSongs();
       unsubLetters();
+      window.removeEventListener('focus', revalidateMemories);
+      document.removeEventListener('visibilitychange', revalidateMemories);
     };
   }, []);
 
@@ -102,15 +114,20 @@ export default function DashboardPage() {
     title: m.title,
     subtitle: m.location,
     category: m.category,
-    image: m.coverUrl,
+    image: ApiClient.resolveAssetUrl(m.coverUrl || m.mediaUrls[0]),
     description: m.description,
     badge: formatDate(m.date, 'short'),
-    onClick: () => openMediaViewer(m.mediaUrls, 0, {
-      title: m.title,
-      description: m.description,
-      location: m.location,
-      date: formatDate(m.date, 'medium')
-    })
+    onClick: () => openMediaViewer(
+      (m.mediaUrls && m.mediaUrls.length > 0 ? m.mediaUrls : [m.coverUrl]).filter(Boolean).map(u => ApiClient.resolveAssetUrl(u)),
+      0,
+      {
+        title: m.title,
+        description: m.description,
+        location: m.location,
+        date: formatDate(m.date, 'medium'),
+        captions: m.imageCaptions,
+      }
+    )
   }));
 
   return (
@@ -164,53 +181,61 @@ export default function DashboardPage() {
       ) : (
         <>
       {/* 1. HERO SECTION & LIVE RELATIONSHIP TIMER */}
-      <section className="relative rounded-3xl border border-white/10 bg-gradient-to-b from-[#141414] to-[#0A0A0A] p-6 sm:p-10 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.9),inset_0_1px_1px_rgba(255,255,255,0.15)] overflow-hidden">
-        {/* Subtle ambient lighting */}
-        <div className="absolute top-0 right-1/4 h-56 w-56 rounded-full bg-white/5 blur-3xl pointer-events-none" />
+      <div className="relative">
+        {/* Floating Cloud Reminder Popup above Good Afternoon card */}
+        <DailyThoughtCloudCard />
 
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-white/10">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-mono text-[#AAAAAA] uppercase tracking-widest mb-1.5">
-              <span>Private Digital Home</span>
-              <span>•</span>
-              <span className="flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                Both Connected
-              </span>
+        <section className="relative rounded-3xl border border-white/10 bg-gradient-to-b from-[#141414] to-[#0A0A0A] px-6 pb-6 pt-9 sm:px-10 sm:pb-10 sm:pt-11 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.9),inset_0_1px_1px_rgba(255,255,255,0.15)] overflow-hidden">
+          {/* Subtle ambient lighting */}
+          <div className="absolute top-0 right-1/4 h-56 w-56 rounded-full bg-white/5 blur-3xl pointer-events-none" />
+
+          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-white/10">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-mono text-[#AAAAAA] uppercase tracking-widest mb-1.5">
+                <span>Private Digital Home</span>
+                <span>•</span>
+                <span className="flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  Both Connected
+                </span>
+              </div>
+              <h1 className="font-serif text-3xl sm:text-4xl text-white font-light tracking-tight">
+                {timeGreeting.greeting}, {user.name} {timeGreeting.emoji}
+              </h1>
+              <p className="mt-1 text-sm text-[#777777] font-light">
+                {timeGreeting.subtext} • You &amp; {partner.name} in our sanctuary
+              </p>
             </div>
-            <h1 className="font-serif text-3xl sm:text-4xl text-white font-light tracking-tight">
-              {timeGreeting.greeting}, {user.name} {timeGreeting.emoji}
-            </h1>
-            <p className="mt-1 text-sm text-[#777777] font-light">
-              {timeGreeting.subtext} • You &amp; {partner.name} in our sanctuary
-            </p>
+
+            <div className="flex items-center gap-3">
+              <Link
+                href="/chat"
+                className="clay-btn clay-btn-primary px-5 py-2.5 text-xs font-medium flex items-center gap-2"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                Open Chat
+              </Link>
+              <Link
+                href="/memories"
+                className="clay-btn clay-btn-secondary px-5 py-2.5 text-xs font-medium flex items-center gap-2"
+              >
+                <Camera className="h-3.5 w-3.5" />
+                Vault
+              </Link>
+            </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <Link
-              href="/chat"
-              className="clay-btn clay-btn-primary px-5 py-2.5 text-xs font-medium flex items-center gap-2"
-            >
-              <MessageCircle className="h-3.5 w-3.5" />
-              Open Chat
-            </Link>
-            <Link
-              href="/memories"
-              className="clay-btn clay-btn-secondary px-5 py-2.5 text-xs font-medium flex items-center gap-2"
-            >
-              <Camera className="h-3.5 w-3.5" />
-              Vault
-            </Link>
+          {/* Live Relationship Clock */}
+          <div className="pt-6">
+            <RelationshipTimer startDate={couple.relationshipStartDate} />
           </div>
-        </div>
+        </section>
+      </div>
 
-        {/* Live Relationship Clock */}
-        <div className="pt-6">
-          <RelationshipTimer startDate={couple.relationshipStartDate} />
-        </div>
-      </section>
+      {/* 2. INSTAGRAM-LIKE MEMORIES FEED (Directly under Good Afternoon Section) */}
+      <MemoriesFeed memories={memories} isLoading={isLoading} />
 
-      {/* 2. TODAY'S MOMENT & DAILY REFLECTION */}
+      {/* 3. TODAY'S MOMENT & DAILY REFLECTION */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="md:col-span-2 rounded-3xl border border-white/10 bg-[#0F0F0F] p-6 sm:p-8 flex flex-col justify-between shadow-md">
           <div className="flex items-center justify-between">

@@ -21,6 +21,7 @@ import { Notification } from './models/Notification';
 import { Reel } from './models/Reel';
 import { hashPassword } from './utils/password';
 import { logger } from './utils/logger';
+import { dailyThoughtsService } from './modules/daily-thoughts/daily-thoughts.service';
 
 async function seed() {
   try {
@@ -441,6 +442,8 @@ async function seed() {
     ]);
 
     logger.info('🎉 Ray database seeded successfully with users, dates, and clean starter entries!');
+    await dailyThoughtsService.seedDailyThoughtsForCouple(couple._id);
+    logger.info('☁️ Seeded all 70 Daily Thoughts for Ray & Desh.');
     await disconnectDatabase();
     process.exit(0);
   } catch (error) {

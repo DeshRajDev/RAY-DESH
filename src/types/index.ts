@@ -111,21 +111,36 @@ export interface Story {
 
 export type MemoryCategory = 'All' | 'Photos' | 'Videos' | 'Screenshots' | 'Trips' | 'Dates' | 'Birthdays' | 'Special Moments';
 
+export interface MemoryComment {
+  id: ID;
+  userId: ID;
+  userName: string;
+  userAvatar: string;
+  text: string;
+  createdAt: string;
+}
+
 export interface Memory {
   id: ID;
   title: string;
   description: string;
   date: string; // ISO string
+  time?: string;
+  dayNumber?: number | null;
   location?: string;
   category: MemoryCategory;
   mediaUrls: string[];
+  imageCaptions?: string[];
   coverUrl: string;
   tags: string[];
   isFavorite: boolean;
   addedById: ID;
   likes: number;
+  likedBy?: ID[];
   commentsCount: number;
+  comments?: MemoryComment[];
   createdAt: string;
+  updatedAt?: string;
 }
 
 export type ReelPlatform = 'instagram' | 'facebook' | 'upload';
@@ -503,7 +518,8 @@ export type NotificationType =
   | 'letter_written'
   | 'bucket_completed'
   | 'story_added'
-  | 'post_reaction';
+  | 'post_reaction'
+  | 'daily_thought';
 
 export interface NotificationItem {
   id: ID;
@@ -534,4 +550,31 @@ export interface PaginatedResponse<T> {
   limit: number;
   total: number;
   hasMore: boolean;
+}
+
+export interface DailyThought {
+  id: ID;
+  dayNumber: number;
+  title?: string;
+  quote?: string;
+  scheduledDate: string; // YYYY-MM-DD in IST
+  formattedDate: string; // e.g. "6 December 2026"
+  scheduledAt: string; // ISO UTC timestamp for 09:00:00 IST
+  isPublished: boolean;
+  publishedAt: string | null;
+  updatedAt?: string | null;
+  isCustomized?: boolean;
+  isToday: boolean;
+}
+
+export interface DailyThoughtsCollectionResponse {
+  journeyStartDate: string;
+  totalDays: number;
+  todayISTDate: string;
+  currentDayNumber: number;
+  unlockedCount: number;
+  isWaitingForMorningUnlock?: boolean;
+  nextUnlockAt: string | null;
+  thought?: DailyThought | null;
+  thoughts?: DailyThought[];
 }

@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, MessageCircle, Camera, Music, Calendar, CheckSquare, Compass, BookHeart, Mail, Sparkles, Film, X } from 'lucide-react';
+import { Search, MessageCircle, Camera, Music, Calendar, CheckSquare, Compass, BookHeart, Mail, Sparkles, Film, Cloud, X } from 'lucide-react';
 import { useApp } from '@/stores/app-context';
 import { ApiClient } from '@/services/api/client';
 
@@ -81,6 +81,7 @@ export function CommandPalette() {
     if (!searchQuery.trim()) {
       return [
         { type: 'Quick Navigation', title: 'Home Dashboard', href: '/dashboard', icon: Sparkles },
+        { type: 'Quick Navigation', title: '70 Days of Us — Daily Thoughts', href: '/daily-thoughts', icon: Cloud },
         { type: 'Quick Navigation', title: 'Private WhatsApp Chat', href: '/chat', icon: MessageCircle },
         { type: 'Quick Navigation', title: 'Our Reels Gallery', href: '/reels', icon: Film },
         { type: 'Quick Navigation', title: 'Memory Vault & Photos', href: '/memories', icon: Camera },

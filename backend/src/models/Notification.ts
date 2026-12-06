@@ -10,7 +10,8 @@ export type NotificationType =
   | 'letter_written'
   | 'bucket_completed'
   | 'story_added'
-  | 'post_reaction';
+  | 'post_reaction'
+  | 'daily_thought';
 
 export interface INotification extends Document {
   coupleId: mongoose.Types.ObjectId;

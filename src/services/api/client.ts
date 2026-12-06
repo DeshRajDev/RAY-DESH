@@ -101,8 +101,10 @@ export class ApiClient {
     };
 
     try {
+      const method = (customConfig.method || 'GET').toUpperCase();
       const response = await fetch(url, {
         credentials: 'include',
+        ...(method === 'GET' ? { cache: customConfig.cache ?? 'no-store' } : {}),
         ...customConfig,
         headers: defaultHeaders,
       });

@@ -29,6 +29,7 @@ import {
   LogOut,
   Film,
   Images,
+  Cloud,
 } from 'lucide-react';
 import { useApp } from '@/stores/app-context';
 import { MAIN_NAV_ITEMS } from '@/constants/nav';
@@ -54,6 +55,7 @@ const iconMap: Record<string, any> = {
   History,
   User,
   Settings,
+  Cloud,
 };
 
 export function Sidebar() {

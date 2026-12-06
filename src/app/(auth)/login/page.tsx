@@ -3,8 +3,10 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Heart, Lock, Phone, ArrowRight, Eye, EyeOff, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { authService } from '@/services/auth.service';
+import { Lock, Phone, ArrowRight, Eye, EyeOff, AlertCircle, KeyRound, User, Check } from 'lucide-react';
+import { ACCOUNTS, authService } from '@/services/auth.service';
+
+const LOGIN_ACCOUNTS = [ACCOUNTS.ray, ACCOUNTS.desh] as const;
 
 export default function LoginPage() {
   const router = useRouter();
@@ -13,6 +15,14 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
+
+  const handleSelectAccount = (account: (typeof LOGIN_ACCOUNTS)[number]) => {
+    setIdentifier(account.phoneNumber);
+    setPassword(account.defaultPassword);
+    setSelectedAccountId(account.id);
+    setErrorMessage(null);
+  };
 
   const handleFormLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,8 +50,8 @@ export default function LoginPage() {
       }
 
       router.replace('/dashboard');
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Authentication error. Please try again.');
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : 'Authentication error. Please try again.');
       setIsLoading(false);
     }
   };
@@ -102,6 +112,7 @@ export default function LoginPage() {
                 value={identifier}
                 onChange={e => {
                   setIdentifier(e.target.value);
+                  setSelectedAccountId(null);
                   setErrorMessage(null);
                 }}
                 placeholder="e.g. Phone Number or email"
@@ -128,6 +139,7 @@ export default function LoginPage() {
                 value={password}
                 onChange={e => {
                   setPassword(e.target.value);
+                  setSelectedAccountId(null);
                   setErrorMessage(null);
                 }}
                 placeholder="Enter password..."
@@ -154,6 +166,68 @@ export default function LoginPage() {
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </form>
+
+        {/* Credentials Reference for Ray & Desh */}
+        <div className="rounded-2xl bg-[#090909] border border-white/10 p-3.5 space-y-2.5 select-text">
+          <div className="flex items-center justify-between px-0.5">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-[#AAAAAA] flex items-center gap-1.5">
+              <KeyRound className="h-3.5 w-3.5 text-[#888888]" />
+              Login Credentials
+            </span>
+            <span className="text-[10px] font-mono text-[#777777]">
+              Tap an account to fill
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {LOGIN_ACCOUNTS.map(account => {
+              const isSelected = selectedAccountId === account.id;
+              return (
+                <button
+                  key={account.id}
+                  type="button"
+                  onClick={() => handleSelectAccount(account)}
+                  className={`text-left rounded-xl border p-3 transition-all space-y-1.5 ${
+                    isSelected
+                      ? 'border-white/35 bg-white/[0.06] shadow-[0_0_0_1px_rgba(255,255,255,0.12)]'
+                      : 'border-white/10 bg-[#111111] hover:border-white/20 hover:bg-[#151515]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-white flex items-center gap-1.5">
+                      <User className="h-3.5 w-3.5 text-[#AAAAAA]" />
+                      {account.name}
+                    </span>
+                    {isSelected ? (
+                      <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1">
+                        <Check className="h-3 w-3" /> Filled
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-mono text-[#777777] uppercase">
+                        {account.role === 'partner1' ? 'Partner 1' : 'Partner 2'}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="space-y-1 text-[11px] font-mono">
+                    <div className="flex items-center justify-between gap-2 text-[#888888]">
+                      <span>ID:</span>
+                      <span className="text-[#E5E5E5]">{account.phoneNumber}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[#888888]">
+                      <span>Email:</span>
+                      <span className="text-[#CCCCCC] truncate">{account.email}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[#888888] pt-0.5 border-t border-white/5">
+                      <span>Password:</span>
+                      <span className="text-white font-semibold">{account.defaultPassword}</span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         {/* Sanctuary Milestone Footnote */}
         <div className="p-3 rounded-2xl bg-[#090909] border border-white/5 text-[11px] text-[#777777] font-mono space-y-1 text-center">

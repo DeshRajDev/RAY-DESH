@@ -36,6 +36,10 @@ const envSchema = z.object({
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().default('mailto:contact@ray.app'),
+  DAILY_THOUGHTS_START_DATE: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'DAILY_THOUGHTS_START_DATE must be YYYY-MM-DD')
+    .default('2026-09-28'),
 });
 
 const parsed = envSchema.safeParse(process.env);

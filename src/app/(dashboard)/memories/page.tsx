@@ -2,15 +2,29 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Camera, Heart, MapPin, Calendar, Tag, Filter, Search, Grid, Eye, Images } from 'lucide-react';
+import { motion } from 'framer-motion';
+import {
+  Plus,
+  Camera,
+  Heart,
+  MapPin,
+  Calendar,
+  Clock,
+  Search,
+  Sparkles,
+  Pencil,
+  Trash2,
+  Images,
+} from 'lucide-react';
 import { useApp } from '@/stores/app-context';
-import { Memory, MemoryCategory, MediaAsset } from '@/types';
+import { Memory, MemoryCategory } from '@/types';
 import { memoryService } from '@/services/memory.service';
-import { Modal, EmptyState } from '@/components/ui/modal';
-import { MediaPickerModal } from '@/components/media/MediaPickerModal';
+import { ApiClient } from '@/services/api/client';
+import { EmptyState } from '@/components/ui/modal';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatDate } from '@/lib/date-utils';
+import { isDeshAdmin } from '@/lib/identity';
+import { MemoryFormModal } from '@/components/memories/memory-form-modal';
 
 const CATEGORIES: MemoryCategory[] = [
   'All',
@@ -23,90 +37,102 @@ const CATEGORIES: MemoryCategory[] = [
   'Special Moments',
 ];
 
+const FALLBACK_MEMORY_IMAGE =
+  'https://images.unsplash.com/photo-1522673607200-164d1b6ce486?w=800&auto=format&fit=crop&q=80';
+
 export default function MemoriesPage() {
   const { user, openMediaViewer, triggerHeartEffect } = useApp();
+  const canManage = isDeshAdmin(user);
+
   const [memories, setMemories] = useState<Memory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState<MemoryCategory>('All');
   const [searchQuery, setSearchQuery] = useState('');
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [isMediaPickerOpen, setIsMediaPickerOpen] = useState(false);
 
-  // New Memory form state
-  const [newTitle, setNewTitle] = useState('');
-  const [newDescription, setNewDescription] = useState('');
-  const [newLocation, setNewLocation] = useState('');
-  const [newCategory, setNewCategory] = useState<MemoryCategory>('Photos');
-  const [newDate, setNewDate] = useState(new Date().toISOString().slice(0, 10));
-  const [newCoverUrl, setNewCoverUrl] = useState('');
-  const [newTags, setNewTags] = useState('');
-
-  const handleSelectFromLibrary = (selectedAssets: MediaAsset[]) => {
-    if (selectedAssets.length > 0) {
-      const first = selectedAssets[0];
-      setNewCoverUrl(first.url);
-      if (!newTitle) setNewTitle(first.title || '');
-      if (!newDescription && first.caption) setNewDescription(first.caption);
-    }
-  };
+  const [isFormModalOpen, setIsFormModalOpen] = useState(false);
+  const [editingMemory, setEditingMemory] = useState<Memory | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
-    setIsLoading(true);
-    memoryService.getMemories(selectedCategory)
-      .then(res => {
+    let active = true;
+    memoryService
+      .getMemories(selectedCategory)
+      .then((res) => {
+        if (!active) return;
         setMemories(res.data ?? []);
         setIsLoading(false);
       })
-      .catch(() => setIsLoading(false));
+      .catch(() => {
+        if (active) setIsLoading(false);
+      });
 
-    const unsubscribe = memoryService.subscribe(updated => {
+    const unsubscribe = memoryService.subscribe((updated) => {
       if (selectedCategory === 'All') setMemories(updated);
-      else setMemories(updated.filter(m => m.category === selectedCategory));
+      else setMemories(updated.filter((m) => m.category === selectedCategory));
     });
-    return () => unsubscribe();
+
+    const handleRefresh = () => {
+      if (document.visibilityState === 'visible') {
+        void memoryService.getMemories(selectedCategory).then((res) => {
+          if (active && res.data) setMemories(res.data);
+        });
+      }
+    };
+    window.addEventListener('focus', handleRefresh);
+    document.addEventListener('visibilitychange', handleRefresh);
+
+    return () => {
+      active = false;
+      unsubscribe();
+      window.removeEventListener('focus', handleRefresh);
+      document.removeEventListener('visibilitychange', handleRefresh);
+    };
   }, [selectedCategory]);
 
-  const handleCreateMemory = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTitle.trim()) return;
+  const handleOpenCreate = () => {
+    if (!canManage) return;
+    setEditingMemory(null);
+    setIsFormModalOpen(true);
+  };
 
-    const tagsArray = newTags.split(',').map(t => t.trim()).filter(Boolean);
-    const cover = newCoverUrl || 'https://images.unsplash.com/photo-1522673607200-164d1b6ce486?w=800&auto=format&fit=crop&q=80';
+  const handleOpenEdit = (e: React.MouseEvent, memory: Memory) => {
+    e.stopPropagation();
+    if (!canManage) return;
+    setEditingMemory(memory);
+    setIsFormModalOpen(true);
+  };
 
-    await memoryService.createMemory({
-      title: newTitle.trim(),
-      description: newDescription.trim(),
-      date: new Date(newDate).toISOString(),
-      location: newLocation.trim() || undefined,
-      category: newCategory,
-      coverUrl: cover,
-      mediaUrls: [cover],
-      tags: tagsArray.length > 0 ? tagsArray : ['Us', 'Memory'],
-      isFavorite: false,
-      addedById: user.id,
-    });
+  const handleDeleteMemory = async (e: React.MouseEvent, memory: Memory) => {
+    e.stopPropagation();
+    if (!canManage || deletingId) return;
+    if (!confirm(`Delete "${memory.title}" from Our Memories?`)) return;
 
-    setIsAddModalOpen(false);
-    setNewTitle('');
-    setNewDescription('');
-    setNewLocation('');
-    setNewCoverUrl('');
-    setNewTags('');
+    setDeletingId(memory.id);
+    try {
+      await memoryService.deleteMemory(memory.id);
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Failed to delete memory.');
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   const handleToggleFavorite = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
     await memoryService.toggleFavorite(id);
-    triggerHeartEffect();
+    triggerHeartEffect(e.clientX, e.clientY);
   };
 
-  const filteredMemories = memories.filter(m => {
-    const matchesSearch = searchQuery
-      ? m.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        m.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        m.tags.some(t => t.toLowerCase().includes(searchQuery.toLowerCase()))
-      : true;
-    return matchesSearch;
+  const filteredMemories = memories.filter((m) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      m.title.toLowerCase().includes(q) ||
+      (m.description || '').toLowerCase().includes(q) ||
+      (m.location || '').toLowerCase().includes(q) ||
+      (m.dayNumber ? `day ${m.dayNumber}`.includes(q) : false) ||
+      (m.tags || []).some((t) => t.toLowerCase().includes(q))
+    );
   });
 
   return (
@@ -124,27 +150,36 @@ export default function MemoriesPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setIsAddModalOpen(true)}
-            className="clay-btn clay-btn-primary px-5 py-2.5 text-xs font-medium flex items-center gap-2"
-          >
-            <Plus className="h-4 w-4" />
-            Preserve Memory
-          </button>
-        </div>
+        {canManage && (
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleOpenCreate}
+              className="clay-btn clay-btn-primary px-5 py-2.5 text-xs font-medium flex items-center gap-2"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Add Memory</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Category Pills & Search Bar */}
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-white/10 pb-4">
         <div className="flex flex-wrap items-center gap-2">
-          {CATEGORIES.map(cat => (
+          {CATEGORIES.map((cat) => (
             <button
               key={cat}
-              onClick={() => setSelectedCategory(cat)}
+              type="button"
+              onClick={() => {
+                if (cat !== selectedCategory) {
+                  setIsLoading(true);
+                  setSelectedCategory(cat);
+                }
+              }}
               className={`clay-pill ${selectedCategory === cat ? 'active' : 'text-[#888888] hover:text-white'}`}
             >
-              {cat}
+              {cat === 'Special Moments' ? '✨ Special Moments' : cat}
             </button>
           ))}
         </div>
@@ -153,9 +188,9 @@ export default function MemoriesPage() {
           <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#666666]" />
           <input
             type="text"
-            placeholder="Search memories, tags..."
+            placeholder="Search memories, Day 1, tags..."
             value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
+            onChange={(e) => setSearchQuery(e.target.value)}
             className="clay-input w-full h-9 pl-9 pr-3 text-xs placeholder-[#666666]"
           />
         </div>
@@ -164,7 +199,7 @@ export default function MemoriesPage() {
       {/* Memories Grid Gallery */}
       {isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[1, 2, 3, 4, 5, 6].map(i => (
+          {[1, 2, 3, 4, 5, 6].map((i) => (
             <div key={i} className="rounded-3xl overflow-hidden border border-white/5 bg-[#0F0F0F] p-4 space-y-4">
               <Skeleton className="h-48 w-full rounded-2xl" />
               <div className="space-y-2">
@@ -179,221 +214,194 @@ export default function MemoriesPage() {
         <EmptyState
           icon={<Camera className="h-6 w-6" />}
           title="No memories yet in this category"
-          description="Let's capture our first special moment and keep it safe in our digital home."
-          actionText="Add New Memory"
-          onAction={() => setIsAddModalOpen(true)}
+          description={
+            canManage
+              ? 'Add your own memory with photos, date, day number, and story whenever you are ready.'
+              : 'Memories added by Desh will appear here for you to revisit anytime.'
+          }
+          actionText={canManage ? 'Add Memory' : undefined}
+          onAction={canManage ? handleOpenCreate : undefined}
         />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredMemories.map(memory => (
-            <motion.div
-              key={memory.id}
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="clay-card-interactive group relative rounded-3xl overflow-hidden flex flex-col justify-between border border-white/10 bg-[#0F0F0F] cursor-pointer"
-              onClick={() => openMediaViewer(memory.mediaUrls, 0, {
-                title: memory.title,
-                description: memory.description,
-                location: memory.location,
-                date: formatDate(memory.date, 'medium')
-              })}
-            >
-              {/* Media Thumbnail */}
-              <div className="relative h-60 w-full overflow-hidden bg-black/40">
-                <img
-                  src={memory.coverUrl}
-                  alt={memory.title}
-                  className="h-full w-full object-cover grayscale group-hover:grayscale-0 group-hover:scale-105 transition-all duration-500"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0F0F0F] via-transparent to-black/30" />
+          {filteredMemories.map((memory) => {
+            const isSpecialMoment = memory.category === 'Special Moments';
+            const resolvedUrls = (
+              memory.mediaUrls && memory.mediaUrls.length > 0
+                ? memory.mediaUrls
+                : memory.coverUrl
+                ? [memory.coverUrl]
+                : []
+            )
+              .filter(Boolean)
+              .map((u) => ApiClient.resolveAssetUrl(u));
+            const coverSrc = resolvedUrls[0] || FALLBACK_MEMORY_IMAGE;
 
-                {/* Favorite badge trigger */}
-                <button
-                  onClick={(e) => handleToggleFavorite(e, memory.id)}
-                  aria-label="Toggle favorite"
-                  className="absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 border border-white/15 text-white hover:scale-110 active:scale-90 transition-transform"
-                >
-                  <Heart className={`h-4 w-4 ${memory.isFavorite ? 'fill-white text-white' : 'text-[#AAAAAA]'}`} />
-                </button>
+            return (
+              <motion.div
+                key={memory.id}
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                className={`clay-card-interactive group relative rounded-3xl overflow-hidden flex flex-col justify-between bg-[#0F0F0F] cursor-pointer ${
+                  isSpecialMoment
+                    ? 'border border-amber-200/35 shadow-[0_14px_40px_-15px_rgba(251,191,36,0.22)]'
+                    : 'border border-white/10'
+                }`}
+                onClick={() =>
+                  openMediaViewer(resolvedUrls.length > 0 ? resolvedUrls : [coverSrc], 0, {
+                    title: memory.title,
+                    description: memory.description,
+                    location: memory.location,
+                    date: formatDate(memory.date, 'medium'),
+                    captions: memory.imageCaptions,
+                  })
+                }
+              >
+                {/* Media Thumbnail */}
+                <div className="relative h-60 w-full overflow-hidden bg-black/40">
+                  <img
+                    src={coverSrc}
+                    alt={memory.title}
+                    className="h-full w-full object-cover group-hover:scale-105 transition-all duration-500"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0F0F0F] via-transparent to-black/35" />
 
-                {/* Category Pill */}
-                <div className="absolute top-3 left-3">
-                  <span className="rounded-full bg-black/60 backdrop-blur-md px-2.5 py-0.5 text-[10px] font-mono text-[#E5E5E5] border border-white/10">
-                    {memory.category}
-                  </span>
-                </div>
-              </div>
-
-              {/* Memory Details */}
-              <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
-                <div>
-                  <h3 className="font-serif text-lg text-white font-normal line-clamp-1 group-hover:underline">
-                    {memory.title}
-                  </h3>
-                  <p className="mt-1 text-xs text-[#777777] font-light line-clamp-2 leading-relaxed">
-                    {memory.description}
-                  </p>
-                </div>
-
-                <div className="space-y-2 pt-2 border-t border-white/5">
-                  <div className="flex items-center justify-between text-[11px] font-mono text-[#666666]">
-                    {memory.location ? (
-                      <span className="flex items-center gap-1 line-clamp-1">
-                        <MapPin className="h-3 w-3 shrink-0" />
-                        {memory.location}
-                      </span>
-                    ) : <span />}
-                    <span className="flex items-center gap-1 shrink-0">
-                      <Calendar className="h-3 w-3" />
-                      {formatDate(memory.date, 'short')}
-                    </span>
+                  {/* Favorite & Admin Controls */}
+                  <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                    {canManage && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={(e) => handleOpenEdit(e, memory)}
+                          aria-label="Edit memory"
+                          title="Edit memory"
+                          className="flex h-8 w-8 items-center justify-center rounded-full bg-black/65 border border-white/15 text-[#CCCCCC] hover:text-white hover:scale-110 transition-all"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDeleteMemory(e, memory)}
+                          disabled={deletingId === memory.id}
+                          aria-label="Delete memory"
+                          title="Delete memory"
+                          className="flex h-8 w-8 items-center justify-center rounded-full bg-black/65 border border-white/15 text-[#CCCCCC] hover:text-rose-400 hover:scale-110 transition-all"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={(e) => handleToggleFavorite(e, memory.id)}
+                      aria-label="Toggle favorite"
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-black/65 border border-white/15 text-white hover:scale-110 active:scale-90 transition-transform"
+                    >
+                      <Heart
+                        className={`h-4 w-4 ${
+                          memory.isFavorite ? 'fill-white text-white' : 'text-[#AAAAAA]'
+                        }`}
+                      />
+                    </button>
                   </div>
 
-                  {/* Tags */}
-                  {memory.tags && memory.tags.length > 0 && (
-                    <div className="flex flex-wrap gap-1">
-                      {memory.tags.map(tag => (
-                        <span
-                          key={tag}
-                          className="text-[10px] font-mono text-[#555555] bg-white/5 px-2 py-0.5 rounded-md"
-                        >
-                          #{tag}
-                        </span>
-                      ))}
+                  {/* Category & Day Pills */}
+                  <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5 max-w-[65%]">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full backdrop-blur-md px-2.5 py-0.5 text-[10px] font-mono border ${
+                        isSpecialMoment
+                          ? 'bg-amber-200/20 text-amber-100 border-amber-200/40'
+                          : 'bg-black/60 text-[#E5E5E5] border-white/10'
+                      }`}
+                    >
+                      {isSpecialMoment && <Sparkles className="h-2.5 w-2.5" />}
+                      <span>{memory.category}</span>
+                    </span>
+                    {typeof memory.dayNumber === 'number' && memory.dayNumber >= 1 && (
+                      <span className="rounded-full bg-white text-black px-2 py-0.5 text-[10px] font-mono font-semibold">
+                        Day {memory.dayNumber}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Multi-photo indicator */}
+                  {resolvedUrls.length > 1 && (
+                    <div className="absolute bottom-3 right-3 rounded-full bg-black/70 backdrop-blur-md border border-white/15 px-2 py-0.5 text-[10px] font-mono text-white flex items-center gap-1">
+                      <Images className="h-3 w-3" />
+                      <span>{resolvedUrls.length}</span>
                     </div>
                   )}
                 </div>
-              </div>
-            </motion.div>
-          ))}
+
+                {/* Memory Details */}
+                <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
+                  <div>
+                    <Link
+                      href={`/memories/${memory.id}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="font-serif text-lg text-white font-normal line-clamp-1 hover:underline block"
+                    >
+                      {memory.title}
+                    </Link>
+                    <p className="mt-1 text-xs text-[#888888] font-light line-clamp-2 leading-relaxed">
+                      {memory.description}
+                    </p>
+                  </div>
+
+                  <div className="space-y-2 pt-2 border-t border-white/5">
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[#777777]">
+                      {memory.location ? (
+                        <span className="flex items-center gap-1 truncate">
+                          <MapPin className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{memory.location}</span>
+                        </span>
+                      ) : (
+                        <span />
+                      )}
+                      <span className="flex items-center gap-1.5 shrink-0">
+                        <Calendar className="h-3 w-3" />
+                        <span>{formatDate(memory.date, 'short')}</span>
+                        {memory.time && (
+                          <>
+                            <Clock className="h-3 w-3 ml-1" />
+                            <span>{memory.time}</span>
+                          </>
+                        )}
+                      </span>
+                    </div>
+
+                    {memory.tags && memory.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {memory.tags.map((tag) => (
+                          <span
+                            key={tag}
+                            className="text-[10px] font-mono text-[#666666] bg-white/5 px-2 py-0.5 rounded-md"
+                          >
+                            #{tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </motion.div>
+            );
+          })}
         </div>
       )}
 
-      {/* CREATE MEMORY MODAL */}
-      <Modal
-        isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
-        title="Preserve a New Memory"
-        description="Store this moment in our vault with location, tags, and photos."
-      >
-        <form onSubmit={handleCreateMemory} className="space-y-4">
-          <div className="space-y-1.5">
-            <label className="text-xs text-[#AAAAAA]">Title of Memory</label>
-            <input
-              type="text"
-              required
-              value={newTitle}
-              onChange={e => setNewTitle(e.target.value)}
-              placeholder="e.g. Sunrise Chai in the Valley"
-              className="clay-input w-full h-10 px-3 text-xs"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <label className="text-xs text-[#AAAAAA]">Category</label>
-              <select
-                value={newCategory}
-                onChange={e => setNewCategory(e.target.value as MemoryCategory)}
-                className="clay-input w-full h-10 px-3 text-xs bg-[#0D0D0D]"
-              >
-                {CATEGORIES.filter(c => c !== 'All').map(c => (
-                  <option key={c} value={c} className="bg-[#111111]">{c}</option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs text-[#AAAAAA]">Date</label>
-              <input
-                type="date"
-                value={newDate}
-                onChange={e => setNewDate(e.target.value)}
-                className="clay-input w-full h-10 px-3 text-xs"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs text-[#AAAAAA]">Location</label>
-            <input
-              type="text"
-              value={newLocation}
-              onChange={e => setNewLocation(e.target.value)}
-              placeholder="e.g. Pahalgam Valley, Kashmir"
-              className="clay-input w-full h-10 px-3 text-xs"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label className="text-xs text-[#AAAAAA]">Cover Photo / Video</label>
-              <button
-                type="button"
-                onClick={() => setIsMediaPickerOpen(true)}
-                className="text-[11px] font-mono text-white/80 hover:text-white flex items-center gap-1.5 transition-colors"
-              >
-                <Images className="h-3.5 w-3.5" />
-                <span>Choose from Library</span>
-              </button>
-            </div>
-            <input
-              type="text"
-              value={newCoverUrl}
-              onChange={e => setNewCoverUrl(e.target.value)}
-              placeholder="Select from Media Library or paste photo URL..."
-              className="clay-input w-full h-10 px-3 text-xs"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs text-[#AAAAAA]">Story / Notes</label>
-            <textarea
-              value={newDescription}
-              onChange={e => setNewDescription(e.target.value)}
-              placeholder="What made this moment unforgettable..."
-              rows={3}
-              className="clay-input w-full p-3 text-xs"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs text-[#AAAAAA]">Tags (comma separated)</label>
-            <input
-              type="text"
-              value={newTags}
-              onChange={e => setNewTags(e.target.value)}
-              placeholder="Kashmir, Chai, Mountains"
-              className="clay-input w-full h-10 px-3 text-xs"
-            />
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setIsAddModalOpen(false)}
-              className="clay-btn clay-btn-secondary px-4 py-2 text-xs"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="clay-btn clay-btn-primary px-5 py-2 text-xs font-medium"
-            >
-              Save to Vault
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Media Library Picker Modal */}
-      <MediaPickerModal
-        isOpen={isMediaPickerOpen}
-        onClose={() => setIsMediaPickerOpen(false)}
-        onSelect={handleSelectFromLibrary}
-        defaultCategory="memories"
-        title="Choose from Our Media Library"
-        description="Select a photo or video from our centralized sanctuary library"
-      />
+      {/* Desh-Only Manual Add / Edit Memory Modal */}
+      {canManage && (
+        <MemoryFormModal
+          isOpen={isFormModalOpen}
+          onClose={() => {
+            setIsFormModalOpen(false);
+            setEditingMemory(null);
+          }}
+          initialMemory={editingMemory}
+          onSaved={() => triggerHeartEffect()}
+        />
+      )}
     </div>
   );
 }

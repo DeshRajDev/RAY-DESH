@@ -8,6 +8,7 @@ export interface NavItem {
 
 export const MAIN_NAV_ITEMS: NavItem[] = [
   { title: 'Home', href: '/dashboard', iconName: 'Home', category: 'main' },
+  { title: 'Daily Thoughts', href: '/daily-thoughts', iconName: 'Cloud', badge: '70', category: 'main' },
   { title: 'Chat', href: '/chat', iconName: 'MessageCircle', category: 'main' },
   { title: 'Our Feed', href: '/posts', iconName: 'Flame', category: 'main' },
   { title: 'Our Stories', href: '/stories', iconName: 'Sparkles', category: 'main' },
