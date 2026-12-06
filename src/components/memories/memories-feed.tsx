@@ -765,9 +765,6 @@ function MemoryFeedCard({
                     <div className="min-w-0 flex-1">
                       <span className="font-medium text-white mr-1.5">{cName}</span>
                       <span className="text-[#CCCCCC] font-light break-words">{c.text}</span>
-                      <span className="ml-2 text-[10px] font-mono text-[#666666]">
-                        {formatDate(c.createdAt, 'relative')}
-                      </span>
                     </div>
                   </div>
                 );

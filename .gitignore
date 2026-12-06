@@ -50,3 +50,6 @@ backend/uploads/*
 backend/data/
 data/
 backend/songs/
+
+# private chat exports
+Sansein/
