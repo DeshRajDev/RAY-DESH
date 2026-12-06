@@ -28,6 +28,7 @@ const MEMORY_CATEGORIES = [
   'Dates',
   'Birthdays',
   'Special Moments',
+  'Sad Moments',
 ] as const;
 
 function isPersistentMediaUrl(url: string): boolean {

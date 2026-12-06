@@ -49,6 +49,7 @@ const FEED_FILTERS: FeedFilter[] = [
   'Dates',
   'Birthdays',
   'Special Moments',
+  'Sad Moments',
 ];
 
 const FALLBACK_MEMORY_IMAGE =
@@ -182,6 +183,8 @@ export function MemoriesFeed({ memories, isLoading }: MemoriesFeedProps) {
                 ? '❤️ Favorites'
                 : filter === 'Special Moments'
                 ? '✨ Special Moments'
+                : filter === 'Sad Moments'
+                ? '🌧️ Sad Moments'
                 : filter}
             </button>
           ))}
@@ -367,6 +370,7 @@ function MemoryFeedCard({
   const activeIsVideo = hasRealMedia && isVideoUrl(activeMediaUrl);
   const activeIsBroken = !!brokenUrls[activeMediaUrl];
   const isSpecialMoment = memory.category === 'Special Moments';
+  const isSadMoment = memory.category === 'Sad Moments';
 
   const authorName = resolveAuthorName(memory.addedById, currentUser, partner);
   const authorAvatar = resolveAuthorAvatar(memory.addedById, currentUser, partner);
@@ -439,6 +443,8 @@ function MemoryFeedCard({
       className={`clay-card rounded-3xl overflow-hidden bg-[#0F0F0F] shadow-xl ${
         isSpecialMoment
           ? 'border border-amber-200/35 shadow-[0_14px_45px_-15px_rgba(251,191,36,0.2)]'
+          : isSadMoment
+          ? 'border border-sky-300/25 shadow-[0_14px_45px_-15px_rgba(125,211,252,0.14)]'
           : 'border border-white/10'
       }`}
     >

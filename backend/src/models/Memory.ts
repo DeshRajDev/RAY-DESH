@@ -1,6 +1,6 @@
 import mongoose, { Schema, Document } from 'mongoose';
 
-export type MemoryCategory = 'All' | 'Photos' | 'Videos' | 'Screenshots' | 'Trips' | 'Dates' | 'Birthdays' | 'Special Moments';
+export type MemoryCategory = 'All' | 'Photos' | 'Videos' | 'Screenshots' | 'Trips' | 'Dates' | 'Birthdays' | 'Special Moments' | 'Sad Moments';
 
 export interface IMemoryComment {
   _id?: mongoose.Types.ObjectId;
@@ -43,7 +43,7 @@ const memorySchema = new Schema<IMemory>(
     location: { type: String, default: '' },
     category: {
       type: String,
-      enum: ['All', 'Photos', 'Videos', 'Screenshots', 'Trips', 'Dates', 'Birthdays', 'Special Moments'],
+      enum: ['All', 'Photos', 'Videos', 'Screenshots', 'Trips', 'Dates', 'Birthdays', 'Special Moments', 'Sad Moments'],
       default: 'Photos',
     },
     mediaUrls: [{ type: String }],

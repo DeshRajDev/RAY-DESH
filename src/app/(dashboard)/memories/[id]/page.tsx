@@ -97,6 +97,7 @@ export default function MemoryDetailPage() {
   const activeUrl = resolvedUrls[safeSlide] || FALLBACK_MEMORY_IMAGE;
   const activeCaption = memory.imageCaptions?.[safeSlide];
   const isSpecialMoment = memory.category === 'Special Moments';
+  const isSadMoment = memory.category === 'Sad Moments';
 
   const handleToggleFavorite = async () => {
     const updated = await memoryService.toggleFavorite(memory.id);
@@ -149,7 +150,11 @@ export default function MemoryDetailPage() {
       {/* Main Container */}
       <div
         className={`rounded-3xl bg-[#0F0F0F] overflow-hidden shadow-xl ${
-          isSpecialMoment ? 'border border-amber-200/35' : 'border border-white/10'
+          isSpecialMoment
+            ? 'border border-amber-200/35'
+            : isSadMoment
+            ? 'border border-sky-300/25'
+            : 'border border-white/10'
         }`}
       >
         {/* Multi-photo Header Carousel */}

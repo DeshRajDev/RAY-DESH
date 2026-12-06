@@ -40,6 +40,7 @@ export const MEMORY_FORM_CATEGORIES: Exclude<MemoryCategory, 'All'>[] = [
   'Dates',
   'Birthdays',
   'Special Moments',
+  'Sad Moments',
 ];
 
 interface MediaDraftItem {
@@ -448,7 +449,11 @@ function MemoryFormModalInner({
               >
                 {MEMORY_FORM_CATEGORIES.map((c) => (
                   <option key={c} value={c} className="bg-[#111111]">
-                    {c === 'Special Moments' ? '✨ Special Moments' : c}
+                    {c === 'Special Moments'
+                      ? '✨ Special Moments'
+                      : c === 'Sad Moments'
+                      ? '🌧️ Sad Moments'
+                      : c}
                   </option>
                 ))}
               </select>

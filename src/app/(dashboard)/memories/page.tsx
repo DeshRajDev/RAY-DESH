@@ -35,6 +35,7 @@ const CATEGORIES: MemoryCategory[] = [
   'Dates',
   'Birthdays',
   'Special Moments',
+  'Sad Moments',
 ];
 
 const FALLBACK_MEMORY_IMAGE =
@@ -178,7 +179,11 @@ export default function MemoriesPage() {
               }}
               className={`clay-pill ${selectedCategory === cat ? 'active' : 'text-[#888888] hover:text-white'}`}
             >
-              {cat === 'Special Moments' ? '✨ Special Moments' : cat}
+              {cat === 'Special Moments'
+                ? '✨ Special Moments'
+                : cat === 'Sad Moments'
+                ? '🌧️ Sad Moments'
+                : cat}
             </button>
           ))}
         </div>
@@ -225,6 +230,7 @@ export default function MemoriesPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredMemories.map((memory) => {
             const isSpecialMoment = memory.category === 'Special Moments';
+            const isSadMoment = memory.category === 'Sad Moments';
             const resolvedUrls = (
               memory.mediaUrls && memory.mediaUrls.length > 0
                 ? memory.mediaUrls
@@ -244,6 +250,8 @@ export default function MemoriesPage() {
                 className={`clay-card-interactive group relative rounded-3xl overflow-hidden flex flex-col justify-between bg-[#0F0F0F] cursor-pointer ${
                   isSpecialMoment
                     ? 'border border-amber-200/35 shadow-[0_14px_40px_-15px_rgba(251,191,36,0.22)]'
+                    : isSadMoment
+                    ? 'border border-sky-300/25 shadow-[0_14px_40px_-15px_rgba(125,211,252,0.14)]'
                     : 'border border-white/10'
                 }`}
                 onClick={() =>

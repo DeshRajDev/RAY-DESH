@@ -109,7 +109,7 @@ export interface Story {
   isArchived?: boolean;
 }
 
-export type MemoryCategory = 'All' | 'Photos' | 'Videos' | 'Screenshots' | 'Trips' | 'Dates' | 'Birthdays' | 'Special Moments';
+export type MemoryCategory = 'All' | 'Photos' | 'Videos' | 'Screenshots' | 'Trips' | 'Dates' | 'Birthdays' | 'Special Moments' | 'Sad Moments';
 
 export interface MemoryComment {
   id: ID;
