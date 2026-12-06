@@ -95,6 +95,10 @@ export default function MemoryDetailPage() {
 
   const safeSlide = Math.min(slideIndex, Math.max(0, resolvedUrls.length - 1));
   const activeUrl = resolvedUrls[safeSlide] || FALLBACK_MEMORY_IMAGE;
+  const activeIsVideo =
+    resolvedUrls.length > 0 &&
+    (/\.(mp4|webm|mov|m4v|ogg|mkv|3gp)(\?|#|$)/i.test(activeUrl.toLowerCase()) ||
+      activeUrl.toLowerCase().includes('/video/upload/'));
   const activeCaption = memory.imageCaptions?.[safeSlide];
   const isSpecialMoment = memory.category === 'Special Moments';
   const isSadMoment = memory.category === 'Sad Moments';
@@ -170,11 +174,22 @@ export default function MemoryDetailPage() {
             })
           }
         >
-          <img
-            src={activeUrl}
-            alt={memory.title}
-            className="h-full w-full object-cover transition-all duration-500"
-          />
+          {activeIsVideo ? (
+            <video
+              key={activeUrl}
+              src={activeUrl}
+              controls
+              playsInline
+              onClick={(e) => e.stopPropagation()}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <img
+              src={activeUrl}
+              alt={memory.title}
+              className="h-full w-full object-cover transition-all duration-500"
+            />
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-[#0F0F0F] via-transparent to-black/30" />
 
           {/* Top-right favorite & expand */}

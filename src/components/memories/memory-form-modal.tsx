@@ -5,16 +5,19 @@ import {
   AlertCircle,
   Calendar,
   Clock,
+  Film,
   Image as ImageIcon,
   Images,
   Link2,
   Loader2,
   MapPin,
+  Play,
   RefreshCw,
   Sparkles,
   Star,
   Tag,
   Upload,
+  Video,
   X,
 } from 'lucide-react';
 import { MediaAsset, Memory, MemoryCategory } from '@/types';
@@ -81,6 +84,14 @@ function isValidOnlineUrl(raw: string): boolean {
   } catch {
     return false;
   }
+}
+
+function isVideoUrl(url: string): boolean {
+  const lower = url.toLowerCase();
+  return (
+    /\.(mp4|webm|mov|m4v|ogg|mkv|3gp)(\?|#|$)/i.test(lower) ||
+    lower.includes('/video/upload/')
+  );
 }
 
 export function MemoryFormModal({
@@ -151,7 +162,8 @@ function MemoryFormModalInner({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const multiFileInputRef = useRef<HTMLInputElement>(null);
+  const photoFileInputRef = useRef<HTMLInputElement>(null);
+  const videoFileInputRef = useRef<HTMLInputElement>(null);
   const replaceFileInputRef = useRef<HTMLInputElement>(null);
   const replaceTargetIdxRef = useRef<number | null>(null);
 
@@ -474,22 +486,30 @@ function MemoryFormModalInner({
             </div>
           </div>
 
-          {/* Photographs Manager */}
+          {/* Photos & Videos Manager */}
           <div className="rounded-2xl border border-white/10 bg-[#121214] p-3.5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-medium text-white flex items-center gap-1.5">
-                <ImageIcon className="h-3.5 w-3.5 text-[#AAAAAA]" />
-                <span>Photographs ({mediaItems.length})</span>
+                <Film className="h-3.5 w-3.5 text-[#AAAAAA]" />
+                <span>Photos &amp; Videos ({mediaItems.length})</span>
               </span>
 
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => multiFileInputRef.current?.click()}
+                  onClick={() => photoFileInputRef.current?.click()}
                   className="clay-btn clay-btn-primary px-3 py-1.5 text-[11px] font-medium flex items-center gap-1.5"
                 >
-                  <Upload className="h-3 w-3" />
-                  <span>Upload from Device</span>
+                  <ImageIcon className="h-3 w-3" />
+                  <span>Add Photos</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => videoFileInputRef.current?.click()}
+                  className="clay-btn clay-btn-primary px-3 py-1.5 text-[11px] font-medium flex items-center gap-1.5"
+                >
+                  <Video className="h-3 w-3" />
+                  <span>Add Videos</span>
                 </button>
                 <button
                   type="button"
@@ -502,10 +522,18 @@ function MemoryFormModalInner({
               </div>
 
               <input
-                ref={multiFileInputRef}
+                ref={photoFileInputRef}
                 type="file"
                 multiple
-                accept="image/*,video/*"
+                accept="image/*"
+                className="hidden"
+                onChange={handleMultiFileSelect}
+              />
+              <input
+                ref={videoFileInputRef}
+                type="file"
+                multiple
+                accept="video/*"
                 className="hidden"
                 onChange={handleMultiFileSelect}
               />
@@ -518,7 +546,7 @@ function MemoryFormModalInner({
               />
             </div>
 
-            {/* Online Image URL + Preview */}
+            {/* Online Image or Video URL + Preview */}
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <div className="relative flex-1">
@@ -535,7 +563,7 @@ function MemoryFormModalInner({
                         setOnlinePreviewStatus('idle');
                       }
                     }}
-                    placeholder="Or paste an online image URL (https://...)"
+                    placeholder="Or paste an online photo or video URL (https://...)"
                     className="clay-input w-full h-9 pl-8 pr-3 text-xs text-white"
                   />
                 </div>
@@ -551,24 +579,38 @@ function MemoryFormModalInner({
 
               {isValidOnlineUrl(onlineUrlInput) && (
                 <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-black/40 p-2">
-                  <img
-                    src={onlineUrlInput.trim()}
-                    alt="Online URL preview"
-                    onLoad={() => setOnlinePreviewStatus('valid')}
-                    onError={() => setOnlinePreviewStatus('error')}
-                    className="h-12 w-12 rounded-lg object-cover border border-white/10 bg-black shrink-0"
-                  />
+                  {isVideoUrl(onlineUrlInput) ? (
+                    <video
+                      src={onlineUrlInput.trim()}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      onLoadedData={() => setOnlinePreviewStatus('valid')}
+                      onError={() => setOnlinePreviewStatus('error')}
+                      className="h-12 w-12 rounded-lg object-cover border border-white/10 bg-black shrink-0"
+                    />
+                  ) : (
+                    <img
+                      src={onlineUrlInput.trim()}
+                      alt="Online URL preview"
+                      onLoad={() => setOnlinePreviewStatus('valid')}
+                      onError={() => setOnlinePreviewStatus('error')}
+                      className="h-12 w-12 rounded-lg object-cover border border-white/10 bg-black shrink-0"
+                    />
+                  )}
                   <div className="min-w-0 flex-1 text-[11px]">
                     {onlinePreviewStatus === 'error' ? (
                       <span className="text-amber-300">
-                        Preview could not load — verify the URL points directly to an image.
+                        Preview could not load — verify the URL points directly to an image or video.
                       </span>
                     ) : onlinePreviewStatus === 'valid' ? (
                       <span className="text-emerald-400">
-                        Online image preview ready — click &ldquo;Add URL&rdquo; to attach.
+                        Online {isVideoUrl(onlineUrlInput) ? 'video' : 'image'} preview ready — click &ldquo;Add URL&rdquo; to attach.
                       </span>
                     ) : (
-                      <span className="text-[#888888]">Loading online image preview...</span>
+                      <span className="text-[#888888]">
+                        Loading online {isVideoUrl(onlineUrlInput) ? 'video' : 'image'} preview...
+                      </span>
                     )}
                   </div>
                 </div>
@@ -621,20 +663,38 @@ function MemoryFormModalInner({
               </div>
             )}
 
-            {/* Attached Photographs with Captions, Replace, Cover & Remove */}
+            {/* Attached Photos & Videos with Captions, Replace, Cover & Remove */}
             {mediaItems.length > 0 && (
               <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                {mediaItems.map((item, idx) => (
+                {mediaItems.map((item, idx) => {
+                  const resolvedItemUrl = ApiClient.resolveAssetUrl(item.url);
+                  const itemIsVideo = isVideoUrl(resolvedItemUrl);
+                  return (
                   <div
                     key={`${item.url}-${idx}`}
                     className="flex items-start gap-3 rounded-xl border border-white/10 bg-[#0A0A0C] p-2.5"
                   >
                     <div className="relative h-16 w-16 shrink-0 rounded-lg overflow-hidden border border-white/10 bg-black">
-                      <img
-                        src={ApiClient.resolveAssetUrl(item.url)}
-                        alt={`Memory photo ${idx + 1}`}
-                        className="h-full w-full object-cover"
-                      />
+                      {itemIsVideo ? (
+                        <>
+                          <video
+                            src={resolvedItemUrl}
+                            muted
+                            playsInline
+                            preload="metadata"
+                            className="h-full w-full object-cover"
+                          />
+                          <span className="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/80 text-white">
+                            <Play className="h-2.5 w-2.5 fill-white" />
+                          </span>
+                        </>
+                      ) : (
+                        <img
+                          src={resolvedItemUrl}
+                          alt={`Memory photo ${idx + 1}`}
+                          className="h-full w-full object-cover"
+                        />
+                      )}
                       {idx === 0 && (
                         <span className="absolute bottom-0.5 left-0.5 rounded bg-black/80 px-1 py-0.5 text-[9px] font-mono text-white">
                           Cover
@@ -647,7 +707,7 @@ function MemoryFormModalInner({
                         type="text"
                         value={item.caption}
                         onChange={(e) => handleCaptionChange(idx, e.target.value)}
-                        placeholder={`Optional caption for photo ${idx + 1}...`}
+                        placeholder={`Optional caption for ${itemIsVideo ? 'video' : 'photo'} ${idx + 1}...`}
                         className="clay-input w-full h-8 px-2.5 text-[11px] text-white"
                       />
 
@@ -684,7 +744,8 @@ function MemoryFormModalInner({
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -730,7 +791,7 @@ function MemoryFormModalInner({
               className="clay-btn clay-btn-primary px-5 py-2 text-xs font-medium disabled:opacity-50"
             >
               {hasActiveUploads
-                ? 'Uploading Photos...'
+                ? 'Uploading Media...'
                 : isSubmitting
                 ? isEditMode
                   ? 'Updating...'

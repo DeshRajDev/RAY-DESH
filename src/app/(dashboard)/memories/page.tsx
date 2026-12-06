@@ -13,6 +13,7 @@ import {
   Search,
   Sparkles,
   Pencil,
+  Play,
   Trash2,
   Images,
 } from 'lucide-react';
@@ -40,6 +41,14 @@ const CATEGORIES: MemoryCategory[] = [
 
 const FALLBACK_MEMORY_IMAGE =
   'https://images.unsplash.com/photo-1522673607200-164d1b6ce486?w=800&auto=format&fit=crop&q=80';
+
+function isVideoUrl(url: string): boolean {
+  const lower = url.toLowerCase();
+  return (
+    /\.(mp4|webm|mov|m4v|ogg|mkv|3gp)(\?|#|$)/i.test(lower) ||
+    lower.includes('/video/upload/')
+  );
+}
 
 export default function MemoriesPage() {
   const { user, openMediaViewer, triggerHeartEffect } = useApp();
@@ -241,6 +250,7 @@ export default function MemoriesPage() {
               .filter(Boolean)
               .map((u) => ApiClient.resolveAssetUrl(u));
             const coverSrc = resolvedUrls[0] || FALLBACK_MEMORY_IMAGE;
+            const coverIsVideo = resolvedUrls.length > 0 && isVideoUrl(coverSrc);
 
             return (
               <motion.div
@@ -266,11 +276,27 @@ export default function MemoriesPage() {
               >
                 {/* Media Thumbnail */}
                 <div className="relative h-60 w-full overflow-hidden bg-black/40">
-                  <img
-                    src={coverSrc}
-                    alt={memory.title}
-                    className="h-full w-full object-cover group-hover:scale-105 transition-all duration-500"
-                  />
+                  {coverIsVideo ? (
+                    <>
+                      <video
+                        src={coverSrc}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="h-full w-full object-cover group-hover:scale-105 transition-all duration-500"
+                      />
+                      <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-black/75 backdrop-blur-md border border-white/15 px-2.5 py-0.5 text-[10px] font-mono text-white">
+                        <Play className="h-2.5 w-2.5 fill-white" />
+                        <span>Video</span>
+                      </span>
+                    </>
+                  ) : (
+                    <img
+                      src={coverSrc}
+                      alt={memory.title}
+                      className="h-full w-full object-cover group-hover:scale-105 transition-all duration-500"
+                    />
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-[#0F0F0F] via-transparent to-black/35" />
 
                   {/* Favorite & Admin Controls */}
