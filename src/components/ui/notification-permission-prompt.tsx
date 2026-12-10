@@ -17,8 +17,14 @@ export function NotificationPermissionPrompt() {
     // Check if push / notifications are supported
     if (!('Notification' in window)) return;
 
-    // Don't show if already granted or explicitly denied
-    if (Notification.permission === 'granted' || Notification.permission === 'denied') return;
+    // Auto-sync Web Push subscription if permission is already granted
+    if (Notification.permission === 'granted') {
+      notificationService.subscribeToWebPush().catch(() => {});
+      return;
+    }
+
+    // Don't show if explicitly denied
+    if (Notification.permission === 'denied') return;
 
     // Don't show if user previously clicked "Not Now"
     const dismissed = localStorage.getItem(PROMPT_DISMISSED_KEY);

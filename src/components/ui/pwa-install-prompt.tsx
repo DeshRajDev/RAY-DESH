@@ -46,15 +46,44 @@ export function PWAInstallPrompt() {
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
 
-    // 4. Register Service Worker with update detection
+    // 4. Register Service Worker with aggressive update detection & auto-apply
+    let updateInterval: ReturnType<typeof setInterval> | null = null;
+    let handleVisibilityUpdate: (() => void) | null = null;
+    let handleControllerChange: (() => void) | null = null;
+    let swRegistration: ServiceWorkerRegistration | null = null;
+
     if ('serviceWorker' in navigator && process.env.NODE_ENV !== 'development') {
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let reloading = false;
+
+      handleControllerChange = () => {
+        if (!hadController || reloading) return;
+        const activeEl = document.activeElement;
+        const isTyping =
+          activeEl &&
+          (activeEl.tagName === 'INPUT' ||
+            activeEl.tagName === 'TEXTAREA' ||
+            (activeEl as HTMLElement).isContentEditable);
+
+        if (isTyping) {
+          setUpdateAvailable(true);
+          return;
+        }
+        reloading = true;
+        window.location.reload();
+      };
+
+      navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange);
+
       navigator.serviceWorker
-        .register('/sw.js')
+        .register('/sw.js', { updateViaCache: 'none' })
         .then((reg) => {
-          // Check for waiting worker
+          swRegistration = reg;
+          reg.update().catch(() => {});
+
           if (reg.waiting) {
             setWaitingWorker(reg.waiting);
-            setUpdateAvailable(true);
+            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }
 
           reg.addEventListener('updatefound', () => {
@@ -63,11 +92,21 @@ export function PWAInstallPrompt() {
               newWorker.addEventListener('statechange', () => {
                 if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
                   setWaitingWorker(newWorker);
-                  setUpdateAvailable(true);
+                  newWorker.postMessage({ type: 'SKIP_WAITING' });
                 }
               });
             }
           });
+
+          handleVisibilityUpdate = () => {
+            if (document.visibilityState === 'visible') {
+              swRegistration?.update().catch(() => {});
+            }
+          };
+          document.addEventListener('visibilitychange', handleVisibilityUpdate);
+          updateInterval = setInterval(() => {
+            swRegistration?.update().catch(() => {});
+          }, 5 * 60 * 1000);
         })
         .catch((err) => {
           console.warn('[PWA] ServiceWorker registration failed:', err);
@@ -76,6 +115,15 @@ export function PWAInstallPrompt() {
 
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+      if (handleVisibilityUpdate) {
+        document.removeEventListener('visibilitychange', handleVisibilityUpdate);
+      }
+      if (handleControllerChange && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
+      }
+      if (updateInterval) {
+        clearInterval(updateInterval);
+      }
     };
   }, []);
 
@@ -161,7 +209,7 @@ export function PWAInstallPrompt() {
               <div className="flex items-center gap-3">
                 <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-b from-[#252525] to-[#121212] border border-white/15 shadow-inner">
                   <img
-                    src="/icons/ray-logo-cute-web.png"
+                    src="/icons/app-icon-web.png"
                     alt="Ray"
                     className="h-8 w-8 object-contain"
                   />

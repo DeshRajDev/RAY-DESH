@@ -7,6 +7,8 @@ import { userService } from '@/services/user.service';
 import { authService } from '@/services/auth.service';
 import { musicService } from '@/services/music.service';
 import { notificationService } from '@/services/notification.service';
+import { chatService } from '@/services/chat.service';
+import { updateAppBadge } from '@/lib/badge';
 import { isBirthdayToday } from '@/lib/date-utils';
 
 interface AppContextType {
@@ -264,6 +266,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const activeCouple = couple || initialCouple;
 
   const unreadCount = notifications.filter(n => !n.isRead).length;
+
+  useEffect(() => {
+    const syncBadge = (chatUnread: number) => {
+      updateAppBadge(Math.max(chatUnread, unreadCount));
+    };
+    syncBadge(chatService.getUnreadCount());
+    const unsubUnread = chatService.subscribeUnread(syncBadge);
+    return () => unsubUnread();
+  }, [unreadCount]);
 
   return (
     <AppContext.Provider

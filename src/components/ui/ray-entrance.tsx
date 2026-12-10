@@ -74,7 +74,7 @@ export function RayEntrance({ onComplete }: RayEntranceProps) {
       >
         <div className="relative flex h-24 w-24 items-center justify-center rounded-3xl bg-gradient-to-b from-[#222222] to-[#111111] border border-white/20 shadow-2xl">
           <img
-            src="/icons/ray-logo-cute-web.png"
+            src="/icons/app-icon-web.png"
             alt="Ray"
             className="h-16 w-16 object-contain"
           />
@@ -234,7 +234,7 @@ export function RayEntrance({ onComplete }: RayEntranceProps) {
       >
         <div className="relative flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center rounded-3xl bg-gradient-to-b from-[#262626] to-[#111111] border border-white/25 shadow-[0_15px_40px_rgba(0,0,0,0.9),inset_0_1px_2px_rgba(255,255,255,0.3)]">
           <img
-            src="/icons/ray-logo-cute-web.png"
+            src="/icons/app-icon-web.png"
             alt="Ray"
             className="h-16 w-16 sm:h-20 sm:w-20 object-contain drop-shadow-[0_4px_16px_rgba(0,0,0,0.8)]"
           />

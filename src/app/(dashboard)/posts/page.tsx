@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Plus, Flame, Heart, MessageCircle, Music, Send, Image as ImageIcon, MapPin, Sparkles, Images } from 'lucide-react';
+import { Plus, Flame, Heart, MessageCircle, Music, Send, Image as ImageIcon, MapPin, Sparkles, Images, Trash2 } from 'lucide-react';
 import { useApp } from '@/stores/app-context';
 import { Post, MediaAsset } from '@/types';
 import { postService } from '@/services/post.service';
@@ -54,6 +54,15 @@ export default function PostsFeedPage() {
   const handleToggleLike = async (postId: string) => {
     await postService.toggleLike(postId, user.id);
     triggerHeartEffect();
+  };
+
+  const handleDeletePost = async (postId: string) => {
+    if (!confirm('Delete this post?')) return;
+    try {
+      await postService.deletePost(postId);
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Failed to delete post');
+    }
   };
 
   const handleAddComment = async (postId: string) => {
@@ -161,7 +170,8 @@ export default function PostsFeedPage() {
           </div>
         ) : (
           posts.map(post => {
-            const isLiked = post.likes.includes(user.id);
+            const isLiked = post.likes.some(id => isCurrentUser(id, user));
+            const isOwner = isCurrentUser(post.authorId, user);
 
             return (
               <motion.article
@@ -186,12 +196,25 @@ export default function PostsFeedPage() {
                   </div>
                 </div>
 
-                {post.location && (
-                  <span className="text-[11px] font-mono text-[#777777] flex items-center gap-1">
-                    <MapPin className="h-3 w-3" />
-                    {post.location}
-                  </span>
-                )}
+                <div className="flex items-center gap-2">
+                  {post.location && (
+                    <span className="text-[11px] font-mono text-[#777777] flex items-center gap-1">
+                      <MapPin className="h-3 w-3" />
+                      {post.location}
+                    </span>
+                  )}
+                  {isOwner && (
+                    <button
+                      type="button"
+                      onClick={() => void handleDeletePost(post.id)}
+                      aria-label="Delete post"
+                      title="Delete your post"
+                      className="flex h-7 w-7 items-center justify-center rounded-full bg-white/5 border border-white/10 text-[#AAAAAA] hover:text-rose-400 transition-colors"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Media if present */}

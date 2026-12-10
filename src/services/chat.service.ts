@@ -49,6 +49,7 @@ class ChatService {
   private partnerMongoId: string | null = null;
   private partnerId: string | null = null;
   private socket: Socket | null = null;
+  private lastSocketToken: string | null = null;
   private isConnected: boolean = false;
   private isChatViewActive: boolean = false;
   private pendingRetries: Map<string, any> = new Map();
@@ -102,7 +103,12 @@ class ChatService {
       this.partnerMongoId = partnerUser._id || partnerUser.mongoId || null;
     }
 
-    if (this.socket && this.socket.connected) {
+    const token = ApiClient.getInstance().getToken();
+    if (!token) {
+      return;
+    }
+
+    if (this.socket && this.socket.connected && this.lastSocketToken === token) {
       return;
     }
 
@@ -111,7 +117,7 @@ class ChatService {
       this.socket = null;
     }
 
-    const token = ApiClient.getInstance().getToken();
+    this.lastSocketToken = token;
     const baseOrigin = ApiClient.getBaseOrigin();
 
     this.socket = io(baseOrigin, {
@@ -128,6 +134,7 @@ class ChatService {
       this.isConnected = true;
       this.notifyConnection();
       this.startHeartbeat();
+      this.fetchPartnerPresence().catch(() => {});
       this.fetchUnreadCount().catch(() => {});
 
       if (typeof window !== 'undefined' && !this.visibilityListenerAttached) {

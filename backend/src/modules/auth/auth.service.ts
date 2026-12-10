@@ -145,10 +145,29 @@ export class AuthService {
   }
 
   async logout(userId: string) {
-    await User.findByIdAndUpdate(userId, {
-      isOnline: false,
-      lastSeen: new Date().toISOString(),
-    });
+    const now = new Date();
+    const user = await User.findByIdAndUpdate(
+      userId,
+      {
+        isOnline: false,
+        lastSeenAt: now,
+        lastSeen: now.toISOString(),
+      },
+      { new: true }
+    );
+
+    if (user?.coupleId) {
+      const { getSocketIo } = require('../../sockets');
+      const io = getSocketIo();
+      if (io) {
+        io.to(`couple:${user.coupleId}`).emit('presence:update', {
+          userId: user._id.toString(),
+          isOnline: false,
+          lastSeen: now.toISOString(),
+          lastSeenAt: now.toISOString(),
+        });
+      }
+    }
   }
 
   async changePassword(userId: string, currentPass: string, newPass: string) {

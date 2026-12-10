@@ -5,7 +5,7 @@ import mongoose from 'mongoose';
 import { v2 as cloudinary } from 'cloudinary';
 import { z } from 'zod';
 import { authenticate } from '../../middleware/authenticate';
-import { requireCouple, requireDeshAdmin } from '../../middleware/authorize';
+import { requireCouple } from '../../middleware/authorize';
 import { validate } from '../../middleware/validate';
 import { AuthenticatedRequest } from '../../types';
 import { Memory } from '../../models/Memory';
@@ -229,12 +229,11 @@ router.get('/:id', authenticate, requireCouple, async (req: AuthenticatedRequest
   }
 });
 
-// POST create memory (Desh only)
+// POST create memory (both partners)
 router.post(
   '/',
   authenticate,
   requireCouple,
-  requireDeshAdmin,
   validate(createMemorySchema),
   async (req: AuthenticatedRequest, res: Response) => {
     try {
@@ -279,12 +278,11 @@ router.post(
   }
 );
 
-// PATCH update existing memory (Desh only; preserves original createdAt)
+// PATCH update existing memory (creator only; preserves original createdAt)
 router.patch(
   '/:id',
   authenticate,
   requireCouple,
-  requireDeshAdmin,
   validate(updateMemorySchema),
   async (req: AuthenticatedRequest, res: Response) => {
     try {
@@ -299,6 +297,10 @@ router.patch(
 
       if (!existing) {
         return sendError(res, 'Memory not found', 404);
+      }
+
+      if (existing.addedById && existing.addedById.toString() !== req.user!.id) {
+        return sendError(res, 'Forbidden: You can only edit memories you created.', 403, 'FORBIDDEN');
       }
 
       const updates: Record<string, unknown> = {};
@@ -422,26 +424,31 @@ router.post('/:id/comment', authenticate, requireCouple, async (req: Authenticat
   }
 });
 
-// DELETE memory (Desh only; safe orphaned image cleanup)
+// DELETE memory (creator only; safe orphaned image cleanup)
 router.delete(
   '/:id',
   authenticate,
   requireCouple,
-  requireDeshAdmin,
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
         return sendError(res, 'Memory not found', 404);
       }
 
-      const memory = await Memory.findOneAndDelete({
+      const existing = await Memory.findOne({
         _id: req.params.id,
         coupleId: req.couple!.id,
       });
 
-      if (!memory) return sendError(res, 'Memory not found', 404);
+      if (!existing) return sendError(res, 'Memory not found', 404);
 
-      const candidateUrls = [...(memory.mediaUrls || []), memory.coverUrl].filter(Boolean);
+      if (existing.addedById && existing.addedById.toString() !== req.user!.id) {
+        return sendError(res, 'Forbidden: You can only delete memories you created.', 403, 'FORBIDDEN');
+      }
+
+      await Memory.deleteOne({ _id: existing._id, coupleId: req.couple!.id });
+
+      const candidateUrls = [...(existing.mediaUrls || []), existing.coverUrl].filter(Boolean);
       await cleanupOrphanedMemoryMedia(req.couple!.id, candidateUrls);
 
       return sendSuccess(res, { id: req.params.id }, 'Memory deleted');

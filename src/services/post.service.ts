@@ -200,6 +200,14 @@ class PostService {
     return { success: true, data: { ...post } };
   }
 
+  public async deletePost(postId: string): Promise<ApiResponse<void>> {
+    await ApiClient.getInstance().delete(`/posts/${postId}`);
+    this.posts = this.posts.filter(p => p.id !== postId);
+    this.savePosts();
+    this.notify();
+    return { success: true };
+  }
+
   public subscribe(listener: (posts: Post[]) => void) {
     this.listeners.push(listener);
     return () => {

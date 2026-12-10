@@ -9,16 +9,16 @@
  * 4. Only cache app shell, static assets, and offline fallback.
  */
 
-const CACHE_NAME = 'ray-sanctuary-shell-v1';
+const CACHE_NAME = 'ray-sanctuary-shell-v2';
 const OFFLINE_URL = '/offline';
 
 const PRECACHE_ASSETS = [
   OFFLINE_URL,
   '/manifest.json',
+  '/icons/app-icon-web.png',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/icon-maskable.png',
-  '/icons/icon.svg',
   '/icons/apple-touch-icon.png',
 ];
 

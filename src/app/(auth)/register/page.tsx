@@ -29,7 +29,7 @@ export default function RegisterPage() {
         <div className="text-center space-y-2">
           <div className="relative mx-auto flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-b from-[#252525] to-[#121212] border border-white/20 shadow-lg">
             <img
-              src="/icons/ray-logo-cute-web.png"
+              src="/icons/app-icon-web.png"
               alt="Ray"
               className="h-10 w-10 object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]"
             />

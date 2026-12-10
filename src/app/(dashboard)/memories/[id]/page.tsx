@@ -22,7 +22,7 @@ import { Memory } from '@/types';
 import { memoryService } from '@/services/memory.service';
 import { ApiClient } from '@/services/api/client';
 import { formatDate } from '@/lib/date-utils';
-import { isDeshAdmin } from '@/lib/identity';
+import { isCurrentUser } from '@/lib/identity';
 import { MemoryFormModal } from '@/components/memories/memory-form-modal';
 
 const FALLBACK_MEMORY_IMAGE =
@@ -32,9 +32,8 @@ export default function MemoryDetailPage() {
   const params = useParams();
   const router = useRouter();
   const { user, openMediaViewer, triggerHeartEffect } = useApp();
-  const canManage = isDeshAdmin(user);
-
   const [memory, setMemory] = useState<Memory | null>(null);
+  const canManage = Boolean(memory && isCurrentUser(memory.addedById, user));
   const memoryId = Array.isArray(params.id) ? params.id[0] : params.id;
   const [isLoading, setIsLoading] = useState(Boolean(memoryId));
   const [slideIndex, setSlideIndex] = useState(0);

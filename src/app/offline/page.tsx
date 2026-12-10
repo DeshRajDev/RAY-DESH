@@ -31,7 +31,7 @@ export default function OfflinePage() {
         {/* Brand Icon Header */}
         <div className="mx-auto relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-b from-[#222222] to-[#111111] border border-white/20 shadow-lg">
           <img
-            src="/icons/ray-logo-cute-web.png"
+            src="/icons/app-icon-web.png"
             alt="Ray"
             className="h-12 w-12 object-contain"
           />

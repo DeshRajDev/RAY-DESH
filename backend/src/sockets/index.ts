@@ -102,6 +102,24 @@ export function initializeSockets(server: HttpServer): Server {
       });
     }
 
+    // Send partner's current presence to this newly connected socket
+    const partnerId = couple.partner1Id === user.id ? couple.partner2Id : couple.partner1Id;
+    if (partnerId && partnerId !== user.id) {
+      User.findById(partnerId)
+        .select('isOnline lastSeen lastSeenAt updatedAt')
+        .then((partnerDoc: any) => {
+          if (partnerDoc) {
+            socket.emit('presence:update', {
+              userId: partnerDoc._id.toString(),
+              isOnline: Boolean(partnerDoc.isOnline),
+              lastSeen: partnerDoc.lastSeen || (partnerDoc.isOnline ? 'Online now' : 'Recently active'),
+              lastSeenAt: (partnerDoc.lastSeenAt || partnerDoc.updatedAt)?.toISOString?.() || partnerDoc.lastSeen,
+            });
+          }
+        })
+        .catch(() => {});
+    }
+
     // Handle presence heartbeat from client
     socket.on('presence:heartbeat', async () => {
       const now = new Date();

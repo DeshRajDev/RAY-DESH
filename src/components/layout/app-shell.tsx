@@ -15,6 +15,7 @@ import { BirthdayEntrance } from '@/components/birthday/BirthdayEntrance';
 import { calculateLocalISTBirthdayStatus, fetchAuthoritativeBirthdayStatus, watchForMidnightTransition } from '@/lib/birthday-ist';
 import { NotificationPermissionPrompt } from '@/components/ui/notification-permission-prompt';
 import { useApp } from '@/stores/app-context';
+import { chatService } from '@/services/chat.service';
 import { Heart, Lock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AnimatePresence } from 'framer-motion';
@@ -66,6 +67,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const isChat = pathname === '/chat';
   const isReels = pathname === '/reels';
+
+  // Keep Socket.IO connected globally while authenticated for real-time chat, presence & notifications
+  useEffect(() => {
+    if (!hasMounted || !isAuthenticated || !user?.id) return;
+    chatService.initSocket(user, partner);
+  }, [hasMounted, isAuthenticated, user, partner]);
 
   useEffect(() => {
     if (!hasMounted) return;

@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Lock, Phone, ArrowRight, Eye, EyeOff, AlertCircle, KeyRound, User, Check } from 'lucide-react';
 import { ACCOUNTS, authService } from '@/services/auth.service';
 
-const LOGIN_ACCOUNTS = [ACCOUNTS.ray, ACCOUNTS.desh] as const;
+const LOGIN_ACCOUNTS = [ACCOUNTS.ray] as const;
 
 export default function LoginPage() {
   const router = useRouter();
@@ -16,6 +16,32 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
+  const [checkingSession, setCheckingSession] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+
+    const checkExistingSession = async () => {
+      if (!authService.isAuthenticated()) {
+        if (active) setCheckingSession(false);
+        return;
+      }
+
+      const valid = await authService.verifySession();
+      if (!active) return;
+
+      if (valid) {
+        router.replace('/dashboard');
+      } else {
+        setCheckingSession(false);
+      }
+    };
+
+    checkExistingSession();
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   const handleSelectAccount = (account: (typeof LOGIN_ACCOUNTS)[number]) => {
     setIdentifier(account.phoneNumber);
@@ -56,6 +82,21 @@ export default function LoginPage() {
     }
   };
 
+  if (checkingSession) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#050505] p-4 text-[#E5E5E5] select-none">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#151515] border border-white/10 shadow-lg">
+            <Lock className="h-5 w-5 text-white animate-pulse" />
+          </div>
+          <p className="font-mono text-xs text-[#777777] uppercase tracking-widest">
+            RESTORING SESSION...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#050505] p-4 text-[#E5E5E5] select-none">
       <motion.div
@@ -67,7 +108,7 @@ export default function LoginPage() {
         <div className="text-center space-y-2">
           <div className="relative mx-auto flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-b from-[#252525] to-[#121212] border border-white/20 shadow-[0_4px_16px_rgba(0,0,0,0.8),inset_0_1px_1px_rgba(255,255,255,0.2)]">
             <img
-              src="/icons/ray-logo-cute-web.png"
+              src="/icons/app-icon-web.png"
               alt="Ray"
               className="h-12 w-12 object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]"
             />
@@ -167,7 +208,7 @@ export default function LoginPage() {
           </button>
         </form>
 
-        {/* Credentials Reference for Ray & Desh */}
+        {/* Credentials Reference for Ray */}
         <div className="rounded-2xl bg-[#090909] border border-white/10 p-3.5 space-y-2.5 select-text">
           <div className="flex items-center justify-between px-0.5">
             <span className="text-[11px] font-mono uppercase tracking-wider text-[#AAAAAA] flex items-center gap-1.5">
@@ -175,11 +216,11 @@ export default function LoginPage() {
               Login Credentials
             </span>
             <span className="text-[10px] font-mono text-[#777777]">
-              Tap an account to fill
+              Tap to fill
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 gap-2.5">
             {LOGIN_ACCOUNTS.map(account => {
               const isSelected = selectedAccountId === account.id;
               return (
@@ -204,7 +245,7 @@ export default function LoginPage() {
                       </span>
                     ) : (
                       <span className="text-[10px] font-mono text-[#777777] uppercase">
-                        {account.role === 'partner1' ? 'Partner 1' : 'Partner 2'}
+                        Partner 2
                       </span>
                     )}
                   </div>

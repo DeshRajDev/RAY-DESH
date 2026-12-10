@@ -29,7 +29,7 @@ import { memoryService } from '@/services/memory.service';
 import { ApiClient } from '@/services/api/client';
 import { formatDate } from '@/lib/date-utils';
 import {
-  isDeshAdmin,
+  isCurrentUser,
   isUserMatch,
   resolveAuthorAvatar,
   resolveAuthorName,
@@ -70,7 +70,6 @@ interface MemoriesFeedProps {
 
 export function MemoriesFeed({ memories, isLoading }: MemoriesFeedProps) {
   const { user, partner, openMediaViewer, triggerHeartEffect } = useApp();
-  const canManage = isDeshAdmin(user);
 
   const [activeFilter, setActiveFilter] = useState<FeedFilter>('All');
   const [activeTag, setActiveTag] = useState<string | null>(null);
@@ -103,19 +102,18 @@ export function MemoriesFeed({ memories, isLoading }: MemoriesFeedProps) {
   }, [sortedMemories, activeFilter, activeTag]);
 
   const handleOpenCreate = () => {
-    if (!canManage) return;
     setEditingMemory(null);
     setIsFormModalOpen(true);
   };
 
   const handleOpenEdit = (memory: Memory) => {
-    if (!canManage) return;
+    if (!isCurrentUser(memory.addedById, user)) return;
     setEditingMemory(memory);
     setIsFormModalOpen(true);
   };
 
   const handleDeleteMemory = async (memory: Memory) => {
-    if (!canManage) return;
+    if (!isCurrentUser(memory.addedById, user)) return;
     if (!confirm(`Delete "${memory.title}" from Our Memories?`)) return;
     try {
       await memoryService.deleteMemory(memory.id);
@@ -145,16 +143,14 @@ export function MemoriesFeed({ memories, isLoading }: MemoriesFeedProps) {
         </div>
 
         <div className="flex items-center gap-2.5">
-          {canManage && (
-            <button
-              type="button"
+          <button
+            type="button"
               onClick={handleOpenCreate}
               className="clay-btn clay-btn-primary px-4 py-2 text-xs font-medium flex items-center gap-1.5"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Add Memory</span>
             </button>
-          )}
           <Link
             href="/memories"
             className="clay-btn clay-btn-secondary px-4 py-2 text-xs font-medium flex items-center gap-1.5"
@@ -241,9 +237,7 @@ export function MemoriesFeed({ memories, isLoading }: MemoriesFeedProps) {
             </h3>
             <p className="text-xs text-[#777777] max-w-sm mx-auto font-light leading-relaxed">
               {memories.length === 0
-                ? canManage
-                  ? 'Add your first shared memory in Our Memories or right here to see it appear in your home feed.'
-                  : 'Memories added by Desh will appear here for you to revisit anytime.'
+                ? 'Add your first shared memory in Our Memories or right here to see it appear in your home feed.'
                 : 'Try switching categories or clearing the tag filter to view all of your saved memories.'}
             </p>
           </div>
@@ -260,15 +254,13 @@ export function MemoriesFeed({ memories, isLoading }: MemoriesFeedProps) {
                 Show All Memories
               </button>
             )}
-            {canManage && (
-              <button
-                type="button"
-                onClick={handleOpenCreate}
-                className="clay-btn clay-btn-primary px-5 py-2 text-xs font-medium"
-              >
-                Add Memory
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={handleOpenCreate}
+              className="clay-btn clay-btn-primary px-5 py-2 text-xs font-medium"
+            >
+              Add Memory
+            </button>
           </div>
         </div>
       ) : (
@@ -279,7 +271,7 @@ export function MemoriesFeed({ memories, isLoading }: MemoriesFeedProps) {
               memory={memory}
               currentUser={user}
               partner={partner}
-              canManage={canManage}
+              canManage={isCurrentUser(memory.addedById, user)}
               onEdit={() => handleOpenEdit(memory)}
               onDelete={() => void handleDeleteMemory(memory)}
               onTagClick={(tag) => setActiveTag((prev) => (prev === tag ? null : tag))}
@@ -298,22 +290,20 @@ export function MemoriesFeed({ memories, isLoading }: MemoriesFeedProps) {
         </div>
       )}
 
-      {/* Desh-Only Manual Add / Edit Memory Modal */}
-      {canManage && (
-        <MemoryFormModal
-          isOpen={isFormModalOpen}
-          onClose={() => {
-            setIsFormModalOpen(false);
-            setEditingMemory(null);
-          }}
-          initialMemory={editingMemory}
-          onSaved={() => {
-            setActiveFilter('All');
-            setActiveTag(null);
-            triggerHeartEffect();
-          }}
-        />
-      )}
+      {/* Add / Edit Memory Modal */}
+      <MemoryFormModal
+        isOpen={isFormModalOpen}
+        onClose={() => {
+          setIsFormModalOpen(false);
+          setEditingMemory(null);
+        }}
+        initialMemory={editingMemory}
+        onSaved={() => {
+          setActiveFilter('All');
+          setActiveTag(null);
+          triggerHeartEffect();
+        }}
+      />
     </section>
   );
 }

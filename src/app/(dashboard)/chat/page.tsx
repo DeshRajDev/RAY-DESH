@@ -37,6 +37,7 @@ import { ApiClient } from '@/services/api/client';
 import { compressImage } from '@/lib/media-compress';
 import { EmojiPicker } from '@/components/ui/emoji-picker';
 import { formatDate, formatTime } from '@/lib/date-utils';
+import { isCurrentUser, isUserMatch } from '@/lib/identity';
 import { Modal } from '@/components/ui/modal';
 import { Skeleton } from '@/components/ui/skeleton';
 import { UserAvatar } from '@/components/ui/user-avatar';
@@ -127,13 +128,13 @@ export default function ChatPage() {
     });
 
     const unsubPresence = chatService.subscribePresence(data => {
-      if (data.userId === partner.id) {
+      if (isUserMatch(data.userId, partner)) {
         setPartnerPresence(data);
       }
     });
 
     const unsubTyping = chatService.subscribeTyping(data => {
-      if (data.userId === partner.id) {
+      if (isUserMatch(data.userId, partner)) {
         setIsPartnerTyping(data.isTyping);
       }
     });
@@ -271,7 +272,7 @@ export default function ChatPage() {
       attachments,
       replyToId: replyMessage?.id,
       replyToContent: replyMessage?.content,
-      replyToSenderName: replyMessage ? (replyMessage.senderId === user.id ? user.name : partner.name) : undefined,
+      replyToSenderName: replyMessage ? (isCurrentUser(replyMessage.senderId, user) ? user.name : partner.name) : undefined,
     });
   };
 
@@ -432,7 +433,7 @@ export default function ChatPage() {
             onClick={() => {
               chatService.setChatViewActive(true);
               const unreadIds = messages
-                .filter((m) => m.receiverId === user.id && !m.isRead)
+                .filter((m) => !checkIsMe(m) && !m.isRead)
                 .map((m) => m.id);
               if (unreadIds.length > 0) {
                 chatService.markAsRead(unreadIds);
@@ -464,7 +465,7 @@ export default function ChatPage() {
                     <span className="text-emerald-400 font-medium italic">typing...</span>
                   ) : latestMessage ? (
                     <>
-                      {latestMessage.senderId === user.id && (
+                      {checkIsMe(latestMessage) && (
                         <span>
                           {latestMessage.status === 'read' || latestMessage.isRead ? (
                             <CheckCheck className="h-3 w-3 text-sky-400 shrink-0 inline" />

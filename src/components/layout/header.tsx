@@ -24,7 +24,7 @@ export function Header() {
         <Link href="/dashboard" className="flex items-center gap-2 min-w-0 group">
           <div className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-b from-[#252525] to-[#121212] border border-white/20 shadow-inner group-hover:scale-105 transition-transform">
             <img
-              src="/icons/ray-logo-cute-web.png"
+              src="/icons/app-icon-web.png"
               alt="Ray"
               className="h-6 w-6 object-contain"
             />

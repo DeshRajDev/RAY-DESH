@@ -24,7 +24,7 @@ import { ApiClient } from '@/services/api/client';
 import { EmptyState } from '@/components/ui/modal';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatDate } from '@/lib/date-utils';
-import { isDeshAdmin } from '@/lib/identity';
+import { isCurrentUser } from '@/lib/identity';
 import { MemoryFormModal } from '@/components/memories/memory-form-modal';
 
 const CATEGORIES: MemoryCategory[] = [
@@ -52,7 +52,6 @@ function isVideoUrl(url: string): boolean {
 
 export default function MemoriesPage() {
   const { user, openMediaViewer, triggerHeartEffect } = useApp();
-  const canManage = isDeshAdmin(user);
 
   const [memories, setMemories] = useState<Memory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -100,21 +99,20 @@ export default function MemoriesPage() {
   }, [selectedCategory]);
 
   const handleOpenCreate = () => {
-    if (!canManage) return;
     setEditingMemory(null);
     setIsFormModalOpen(true);
   };
 
   const handleOpenEdit = (e: React.MouseEvent, memory: Memory) => {
     e.stopPropagation();
-    if (!canManage) return;
+    if (!isCurrentUser(memory.addedById, user)) return;
     setEditingMemory(memory);
     setIsFormModalOpen(true);
   };
 
   const handleDeleteMemory = async (e: React.MouseEvent, memory: Memory) => {
     e.stopPropagation();
-    if (!canManage || deletingId) return;
+    if (!isCurrentUser(memory.addedById, user) || deletingId) return;
     if (!confirm(`Delete "${memory.title}" from Our Memories?`)) return;
 
     setDeletingId(memory.id);
@@ -159,18 +157,16 @@ export default function MemoriesPage() {
           </p>
         </div>
 
-        {canManage && (
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={handleOpenCreate}
-              className="clay-btn clay-btn-primary px-5 py-2.5 text-xs font-medium flex items-center gap-2"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Add Memory</span>
-            </button>
-          </div>
-        )}
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={handleOpenCreate}
+            className="clay-btn clay-btn-primary px-5 py-2.5 text-xs font-medium flex items-center gap-2"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Add Memory</span>
+          </button>
+        </div>
       </div>
 
       {/* Category Pills & Search Bar */}
@@ -227,13 +223,9 @@ export default function MemoriesPage() {
         <EmptyState
           icon={<Camera className="h-6 w-6" />}
           title="No memories yet in this category"
-          description={
-            canManage
-              ? 'Add your own memory with photos, date, and story whenever you are ready.'
-              : 'Memories added by Desh will appear here for you to revisit anytime.'
-          }
-          actionText={canManage ? 'Add Memory' : undefined}
-          onAction={canManage ? handleOpenCreate : undefined}
+          description="Add your own memory with photos, date, and story whenever you are ready."
+          actionText="Add Memory"
+          onAction={handleOpenCreate}
         />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -299,9 +291,9 @@ export default function MemoriesPage() {
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-[#0F0F0F] via-transparent to-black/35" />
 
-                  {/* Favorite & Admin Controls */}
+                  {/* Favorite & Owner Controls */}
                   <div className="absolute top-3 right-3 flex items-center gap-1.5">
-                    {canManage && (
+                    {isCurrentUser(memory.addedById, user) && (
                       <>
                         <button
                           type="button"
@@ -418,18 +410,16 @@ export default function MemoriesPage() {
         </div>
       )}
 
-      {/* Desh-Only Manual Add / Edit Memory Modal */}
-      {canManage && (
-        <MemoryFormModal
-          isOpen={isFormModalOpen}
-          onClose={() => {
-            setIsFormModalOpen(false);
-            setEditingMemory(null);
-          }}
-          initialMemory={editingMemory}
-          onSaved={() => triggerHeartEffect()}
-        />
-      )}
+      {/* Add / Edit Memory Modal */}
+      <MemoryFormModal
+        isOpen={isFormModalOpen}
+        onClose={() => {
+          setIsFormModalOpen(false);
+          setEditingMemory(null);
+        }}
+        initialMemory={editingMemory}
+        onSaved={() => triggerHeartEffect()}
+      />
     </div>
   );
 }

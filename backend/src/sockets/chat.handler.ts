@@ -91,7 +91,7 @@ export function registerChatHandlers(io: Server, socket: Socket): void {
       // Trigger Web Push notification in background with accurate unreadCount
       const { sendPushToUser } = require('../services/push.service');
       sendPushToUser(receiverId, {
-        title: user.name ? `${user.name} • Ray` : 'Ray',
+        title: user.name || 'Ray',
         body: type === 'image' ? '📷 Sent a photo' : type === 'video' ? '📹 Sent a video' : content || 'New message',
         url: '/chat',
         data: { messageId: messageJson.id, type: 'chat', unreadCount },

@@ -111,7 +111,7 @@ router.post('/messages', authenticate, requireCouple, async (req: AuthenticatedR
     // Trigger Web Push notification in background with unread count & message tag
     const { sendPushToUser } = require('../../services/push.service');
     sendPushToUser(receiverId, {
-      title: req.user?.name ? `${req.user.name} • Ray` : 'Ray',
+      title: req.user?.name || 'Ray',
       body: type === 'image' ? '📷 Sent a photo' : type === 'video' ? '📹 Sent a video' : content || 'New message',
       url: '/chat',
       data: { messageId: messageJson.id, type: 'chat', unreadCount },
