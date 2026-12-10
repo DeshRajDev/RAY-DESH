@@ -234,26 +234,36 @@ router.post('/delivered', authenticate, requireCouple, async (req: Authenticated
     const query: Record<string, unknown> = {
       coupleId: req.couple!.id,
       receiverId: req.user!.id,
+      senderId: { $ne: req.user!.id },
       isDelivered: false,
     };
     if (Array.isArray(messageIds) && messageIds.length > 0) {
       query._id = { $in: messageIds };
     }
 
-    const now = new Date();
-    await Message.updateMany(query, {
-      isDelivered: true,
-      status: 'delivered',
-      deliveredAt: now,
-    });
+    const docs = await Message.find(query).select('_id').lean();
+    const updatedIds = docs.map((d: any) => d._id.toString());
 
-    const io = getSocketIo();
-    if (io) {
-      io.to(`couple:${req.couple!.id}`).emit('message:status', {
-        messageIds: messageIds || [],
-        status: 'delivered',
-        deliveredAt: now.toISOString(),
-      });
+    if (updatedIds.length > 0) {
+      const now = new Date();
+      await Message.updateMany(
+        { _id: { $in: updatedIds } },
+        {
+          isDelivered: true,
+          status: 'delivered',
+          deliveredAt: now,
+        }
+      );
+
+      const io = getSocketIo();
+      if (io) {
+        io.to(`couple:${req.couple!.id}`).emit('message:status', {
+          messageIds: updatedIds,
+          status: 'delivered',
+          deliveredAt: now.toISOString(),
+          receiverId: req.user!.id,
+        });
+      }
     }
 
     return sendSuccess(res, { delivered: true });
@@ -272,11 +282,7 @@ router.post('/read', authenticate, requireCouple, async (req: AuthenticatedReque
 
     const query: Record<string, unknown> = {
       coupleId: coupleObjId,
-      $or: [
-        { receiverId: userObjId },
-        { receiverId: req.user!.id },
-        { senderId: { $ne: userObjId } },
-      ],
+      senderId: { $ne: userObjId },
       isRead: false,
     };
 
@@ -285,31 +291,39 @@ router.post('/read', authenticate, requireCouple, async (req: AuthenticatedReque
       query._id = { $in: validIds };
     }
 
-    const now = new Date();
-    await Message.updateMany(query, {
-      isRead: true,
-      isDelivered: true,
-      status: 'read',
-      readAt: now,
-    });
+    const docs = await Message.find(query).select('_id').lean();
+    const updatedIds = docs.map((d: any) => d._id.toString());
 
-    const io = getSocketIo();
-    if (io) {
-      io.to(`couple:${req.couple!.id}`).emit('message:status', {
-        messageIds: messageIds || [],
-        status: 'read',
-        readAt: now.toISOString(),
-        readerId: req.user!.id,
-      });
-      io.to(`couple:${req.couple!.id}`).emit('message:read', {
-        readerId: req.user!.id,
-        messageIds: messageIds || [],
-      });
-      io.to(`couple:${req.couple!.id}`).emit('unread:count', {
-        userId: req.user!.id,
-        userRole: req.user!.role,
-        count: 0,
-      });
+    if (updatedIds.length > 0) {
+      const now = new Date();
+      await Message.updateMany(
+        { _id: { $in: updatedIds } },
+        {
+          isRead: true,
+          isDelivered: true,
+          status: 'read',
+          readAt: now,
+        }
+      );
+
+      const io = getSocketIo();
+      if (io) {
+        io.to(`couple:${req.couple!.id}`).emit('message:status', {
+          messageIds: updatedIds,
+          status: 'read',
+          readAt: now.toISOString(),
+          readerId: req.user!.id,
+        });
+        io.to(`couple:${req.couple!.id}`).emit('message:read', {
+          readerId: req.user!.id,
+          messageIds: updatedIds,
+        });
+        io.to(`couple:${req.couple!.id}`).emit('unread:count', {
+          userId: req.user!.id,
+          userRole: req.user!.role,
+          count: 0,
+        });
+      }
     }
 
     return sendSuccess(res, { read: true, unreadCount: 0 });

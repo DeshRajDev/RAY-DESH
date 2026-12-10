@@ -213,31 +213,43 @@ class ChatService {
     });
 
     // 2. Message delivery and read status updates
-    this.socket.on('message:status', (payload: { messageIds?: string[]; status: 'delivered' | 'read'; deliveredAt?: string; readAt?: string; readerId?: string }) => {
-      const { messageIds, status, deliveredAt, readAt } = payload;
+    this.socket.on('message:status', (payload: { messageIds?: string[]; status: 'delivered' | 'read'; deliveredAt?: string; readAt?: string; readerId?: string; receiverId?: string }) => {
+      const { messageIds, status, deliveredAt, readAt, readerId, receiverId } = payload;
+      if (!Array.isArray(messageIds) || messageIds.length === 0) return;
+
+      // Ignore status events triggered by ourselves as the reader/receiver
+      const actorId = readerId || receiverId;
+      if (
+        actorId &&
+        ((this.currentActiveUserMongoId && actorId === this.currentActiveUserMongoId) ||
+          (this.currentActiveUserId && actorId === this.currentActiveUserId))
+      ) {
+        return;
+      }
+
       let hasChanges = false;
 
       this.messages = this.messages.map((m) => {
-        const matches = !messageIds || messageIds.length === 0 || messageIds.includes(m.id);
-        if (matches) {
-          if (status === 'delivered' && m.status !== 'read') {
-            hasChanges = true;
-            return {
-              ...m,
-              isDelivered: true,
-              status: 'delivered',
-              deliveredAt: deliveredAt || new Date().toISOString(),
-            };
-          } else if (status === 'read') {
-            hasChanges = true;
-            return {
-              ...m,
-              isDelivered: true,
-              isRead: true,
-              status: 'read',
-              readAt: readAt || new Date().toISOString(),
-            };
-          }
+        if (!messageIds.includes(m.id) || this.isIncomingMessage(m)) {
+          return m;
+        }
+        if (status === 'delivered' && m.status !== 'read' && !m.isDelivered) {
+          hasChanges = true;
+          return {
+            ...m,
+            isDelivered: true,
+            status: 'delivered',
+            deliveredAt: deliveredAt || new Date().toISOString(),
+          };
+        } else if (status === 'read' && !m.isRead) {
+          hasChanges = true;
+          return {
+            ...m,
+            isDelivered: true,
+            isRead: true,
+            status: 'read',
+            readAt: readAt || new Date().toISOString(),
+          };
         }
         return m;
       });
@@ -640,12 +652,24 @@ class ChatService {
   }
 
   public async markAsRead(messageIds?: string[]): Promise<void> {
+    const targetIds =
+      messageIds && messageIds.length > 0
+        ? messageIds
+        : this.messages.filter((m) => this.isIncomingMessage(m) && !m.isRead).map((m) => m.id);
+
+    if (targetIds.length === 0) {
+      this.unreadCount = 0;
+      updateAppBadge(0);
+      this.unreadListeners.forEach((l) => l(0));
+      return;
+    }
+
     if (this.socket && this.socket.connected) {
-      this.socket.emit('message:read', { messageIds });
+      this.socket.emit('message:read', { messageIds: targetIds });
     }
 
     try {
-      await ApiClient.post('/chat/read', { messageIds });
+      await ApiClient.post('/chat/read', { messageIds: targetIds });
     } catch {
       // non-blocking
     }

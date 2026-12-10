@@ -132,24 +132,38 @@ export function registerChatHandlers(io: Server, socket: Socket): void {
   socket.on('message:read', async (data?: { messageIds?: string[]; messageId?: string }) => {
     try {
       const ids = data?.messageIds || (data?.messageId ? [data.messageId] : []);
-      const query: any = { coupleId: couple.id, receiverId: user.id, isRead: false };
+      const query: any = {
+        coupleId: couple.id,
+        receiverId: user.id,
+        senderId: { $ne: user.id },
+        isRead: false,
+      };
       if (ids && ids.length > 0) {
         query._id = { $in: ids };
       }
-      const now = new Date();
-      await Message.updateMany(query, {
-        isRead: true,
-        isDelivered: true,
-        status: 'read',
-        readAt: now,
-      });
-      socket.to(roomName).emit('message:status', {
-        messageIds: ids,
-        status: 'read',
-        readAt: now.toISOString(),
-        readerId: user.id,
-      });
-      socket.to(roomName).emit('message:read', { readerId: user.id, messageIds: ids });
+
+      const unreadDocs = await Message.find(query).select('_id').lean();
+      const updatedIds = unreadDocs.map((d: any) => d._id.toString());
+
+      if (updatedIds.length > 0) {
+        const now = new Date();
+        await Message.updateMany(
+          { _id: { $in: updatedIds } },
+          {
+            isRead: true,
+            isDelivered: true,
+            status: 'read',
+            readAt: now,
+          }
+        );
+        socket.to(roomName).emit('message:status', {
+          messageIds: updatedIds,
+          status: 'read',
+          readAt: now.toISOString(),
+          readerId: user.id,
+        });
+        socket.to(roomName).emit('message:read', { readerId: user.id, messageIds: updatedIds });
+      }
 
       // Emit zero (or remaining) unread count to reader
       Message.countDocuments({ coupleId: couple.id, receiverId: user.id, isRead: false })

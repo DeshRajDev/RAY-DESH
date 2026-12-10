@@ -97,8 +97,10 @@ export default function ChatPage() {
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [mediaUploadError, setMediaUploadError] = useState<string | null>(null);
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [showRightInfo, setShowRightInfo] = useState(false);
   const [activePlayingVoiceId, setActivePlayingVoiceId] = useState<string | null>(null);
+  const [voiceProgress, setVoiceProgress] = useState<Record<string, number>>({});
   const [isSocketConnected, setIsSocketConnected] = useState(false);
 
   // Presence & Typing State
@@ -117,6 +119,13 @@ export default function ChatPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const wallpaperInputRef = useRef<HTMLInputElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const recordingStartRef = useRef<number>(0);
+  const discardRecordingRef = useRef<boolean>(false);
+  const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
 
   // Initialize Real Socket Connection & Mark Chat as Active
   useEffect(() => {
@@ -353,26 +362,197 @@ export default function ChatPage() {
     reader.readAsDataURL(file);
   };
 
-  const handleSendSimulatedVoice = async () => {
-    setIsRecordingVoice(true);
-    setTimeout(async () => {
-      setIsRecordingVoice(false);
-      await chatService.sendMessage({
-        senderId: user.id,
-        receiverId: partner.id,
-        content: 'Voice note (0:18)',
-        type: 'voice',
-        attachments: [
-          {
-            id: `att_${Date.now()}`,
-            type: 'audio',
-            url: '#',
-            name: 'voice_note.mp3',
-            duration: 18,
-          }
-        ]
-      });
-    }, 2000);
+  const formatVoiceDuration = useCallback((totalSeconds?: number) => {
+    const secs = Math.max(0, Math.round(totalSeconds || 0));
+    const mins = Math.floor(secs / 60);
+    const rem = secs % 60;
+    return `${mins}:${String(rem).padStart(2, '0')}`;
+  }, []);
+
+  const stopRecordingCleanup = useCallback(() => {
+    if (recordingTimerRef.current) {
+      clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach(track => track.stop());
+      mediaStreamRef.current = null;
+    }
+    setIsRecordingVoice(false);
+    setRecordingSeconds(0);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      discardRecordingRef.current = true;
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+      stopRecordingCleanup();
+      if (audioPlayerRef.current) {
+        audioPlayerRef.current.pause();
+        audioPlayerRef.current = null;
+      }
+    };
+  }, [stopRecordingCleanup]);
+
+  const handleToggleVoiceRecording = async () => {
+    if (isRecordingVoice) {
+      discardRecordingRef.current = false;
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+      } else {
+        stopRecordingCleanup();
+      }
+      return;
+    }
+
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setMediaUploadError('Voice recording is not supported in this browser.');
+      return;
+    }
+
+    try {
+      setMediaUploadError(null);
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+
+      const preferredTypes = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/mp4',
+        'audio/ogg;codecs=opus',
+      ];
+      const mimeType = preferredTypes.find(t => MediaRecorder.isTypeSupported(t)) || '';
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+
+      mediaRecorderRef.current = recorder;
+      audioChunksRef.current = [];
+      discardRecordingRef.current = false;
+      recordingStartRef.current = Date.now();
+      setIsRecordingVoice(true);
+      setRecordingSeconds(0);
+
+      recordingTimerRef.current = setInterval(() => {
+        setRecordingSeconds(Math.floor((Date.now() - recordingStartRef.current) / 1000));
+      }, 500);
+
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        const elapsedSeconds = Math.max(1, Math.round((Date.now() - recordingStartRef.current) / 1000));
+        const wasDiscarded = discardRecordingRef.current;
+        const chunks = [...audioChunksRef.current];
+        const actualMime = recorder.mimeType || mimeType || 'audio/webm';
+        stopRecordingCleanup();
+
+        if (wasDiscarded || chunks.length === 0) return;
+
+        const ext = actualMime.includes('mp4') ? 'm4a' : actualMime.includes('ogg') ? 'ogg' : 'webm';
+        const blob = new Blob(chunks, { type: actualMime });
+        if (blob.size === 0) return;
+
+        const file = new File([blob], `voice_note_${Date.now()}.${ext}`, { type: actualMime });
+
+        setIsUploadingMedia(true);
+        setMediaUploadError(null);
+        try {
+          const uploaded = await chatService.uploadMedia(file);
+          await chatService.sendMessage({
+            senderId: (user as any)._id || (user as any).mongoId || user.id,
+            receiverId: (partner as any)._id || (partner as any).mongoId || partner.id,
+            senderRole: user.role,
+            content: `Voice note (${formatVoiceDuration(elapsedSeconds)})`,
+            type: 'voice',
+            attachments: [
+              {
+                id: `att_${Date.now()}`,
+                type: 'audio',
+                url: uploaded.url,
+                name: uploaded.name,
+                size: uploaded.size,
+                duration: elapsedSeconds,
+              },
+            ],
+          });
+        } catch (err: any) {
+          setMediaUploadError(err?.message || 'Failed to upload voice note.');
+        } finally {
+          setIsUploadingMedia(false);
+        }
+      };
+
+      recorder.start(250);
+    } catch (err: any) {
+      stopRecordingCleanup();
+      setMediaUploadError(
+        err?.name === 'NotAllowedError'
+          ? 'Microphone permission denied. Please allow microphone access to record voice notes.'
+          : err?.message || 'Could not access microphone.'
+      );
+    }
+  };
+
+  const handleCancelVoiceRecording = () => {
+    discardRecordingRef.current = true;
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+    } else {
+      stopRecordingCleanup();
+    }
+  };
+
+  const handleToggleVoicePlay = (attId: string, rawUrl: string) => {
+    const audioUrl = ApiClient.resolveAssetUrl(rawUrl);
+    if (!audioUrl || audioUrl === '#') {
+      setMediaUploadError('This voice note has no audio file.');
+      return;
+    }
+
+    if (activePlayingVoiceId === attId && audioPlayerRef.current) {
+      audioPlayerRef.current.pause();
+      setActivePlayingVoiceId(null);
+      return;
+    }
+
+    if (audioPlayerRef.current) {
+      audioPlayerRef.current.pause();
+      audioPlayerRef.current = null;
+    }
+
+    const audio = new Audio(audioUrl);
+    audioPlayerRef.current = audio;
+    setActivePlayingVoiceId(attId);
+
+    audio.ontimeupdate = () => {
+      if (audio.duration && isFinite(audio.duration)) {
+        setVoiceProgress(prev => ({ ...prev, [attId]: (audio.currentTime / audio.duration) * 100 }));
+      }
+    };
+    audio.onended = () => {
+      setActivePlayingVoiceId(null);
+      setVoiceProgress(prev => ({ ...prev, [attId]: 0 }));
+      if (audioPlayerRef.current === audio) {
+        audioPlayerRef.current = null;
+      }
+    };
+    audio.onerror = () => {
+      setActivePlayingVoiceId(null);
+      setMediaUploadError('Unable to play this voice note.');
+    };
+
+    audio.play().catch(() => {
+      setActivePlayingVoiceId(null);
+      setMediaUploadError('Playback was blocked by the browser.');
+    });
   };
 
   // WhatsApp-style presence indicator in header
@@ -787,17 +967,22 @@ export default function ChatPage() {
                                 {att.type === 'audio' && (
                                   <div className={`flex items-center gap-3 p-2 rounded-xl ${isMe ? 'bg-black/10' : 'bg-white/10'}`}>
                                     <button
-                                      onClick={() => {
-                                        setActivePlayingVoiceId(activePlayingVoiceId === att.id ? null : att.id);
-                                      }}
-                                      className={`h-8 w-8 rounded-full flex items-center justify-center ${isMe ? 'bg-black text-white' : 'bg-white text-black'}`}
+                                      type="button"
+                                      onClick={() => handleToggleVoicePlay(att.id, att.url)}
+                                      aria-label={activePlayingVoiceId === att.id ? 'Pause voice note' : 'Play voice note'}
+                                      className={`h-8 w-8 shrink-0 rounded-full flex items-center justify-center ${isMe ? 'bg-black text-white' : 'bg-white text-black'}`}
                                     >
                                       {activePlayingVoiceId === att.id ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 ml-0.5" />}
                                     </button>
-                                    <div className="flex-1">
-                                      <div className="h-1 bg-current opacity-30 rounded-full w-28" />
+                                    <div className="flex-1 min-w-[110px]">
+                                      <div className="h-1.5 bg-current/20 rounded-full w-28 overflow-hidden">
+                                        <div
+                                          className="h-full bg-current rounded-full transition-all duration-150"
+                                          style={{ width: `${voiceProgress[att.id] || 0}%` }}
+                                        />
+                                      </div>
                                       <span className="text-[10px] font-mono mt-1 block opacity-70">
-                                        {att.duration ? `0:${att.duration}` : '0:18'}
+                                        {formatVoiceDuration(att.duration)}
                                       </span>
                                     </div>
                                   </div>
@@ -1005,8 +1190,10 @@ export default function ChatPage() {
             {/* Voice Record Button */}
             <button
               type="button"
-              onClick={handleSendSimulatedVoice}
-              aria-label="Voice Note"
+              onClick={handleToggleVoiceRecording}
+              disabled={isUploadingMedia}
+              aria-label={isRecordingVoice ? 'Stop & Send Voice Note' : 'Record Voice Note'}
+              title={isRecordingVoice ? 'Tap to stop & send' : 'Tap to record voice note'}
               className={`flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full border transition-all ${
                 isRecordingVoice
                   ? 'bg-red-500 text-white border-red-500 animate-pulse'
@@ -1016,12 +1203,28 @@ export default function ChatPage() {
               <Mic className="h-4 w-4" />
             </button>
 
+            {isRecordingVoice && (
+              <button
+                type="button"
+                onClick={handleCancelVoiceRecording}
+                aria-label="Cancel voice recording"
+                title="Discard recording"
+                className="flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#1a1a1a] text-[#CCCCCC] hover:text-rose-400 transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+
             {/* Text Input */}
             <input
               type="text"
               value={inputText}
               onChange={handleInputChange}
-              placeholder={isRecordingVoice ? 'Recording voice note...' : `Message ${partner.name}...`}
+              placeholder={
+                isRecordingVoice
+                  ? `Recording ${formatVoiceDuration(recordingSeconds)} — tap mic to send`
+                  : `Message ${partner.name}...`
+              }
               className="clay-input flex-1 min-w-0 h-9 sm:h-11 px-3 sm:px-4 text-xs sm:text-sm font-light placeholder-[#555555]"
             />
 
