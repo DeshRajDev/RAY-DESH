@@ -18,19 +18,16 @@ export function Header() {
   } = useApp();
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-white/10 bg-[#070707]/90 px-3 sm:px-8 backdrop-blur-md select-none">
+    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-white/[0.08] bg-black/15 px-3 sm:px-8 backdrop-blur-sm select-none">
       {/* Mobile brand & left indicator */}
       <div className="flex items-center gap-2 md:hidden min-w-0">
         <Link href="/dashboard" className="flex items-center gap-2 min-w-0 group">
-          <div className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-b from-[#252525] to-[#121212] border border-white/20 shadow-inner group-hover:scale-105 transition-transform">
+          <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden group-hover:scale-105 transition-transform">
             <img
               src="/icons/app-icon-web.png"
               alt="Ray"
-              className="h-6 w-6 object-contain"
+              className="h-8 w-8 object-contain"
             />
-          </div>
-          <div className="flex items-baseline gap-1 min-w-0">
-            <span className="font-serif text-sm font-medium text-white tracking-wide">Ray</span>
           </div>
         </Link>
       </div>

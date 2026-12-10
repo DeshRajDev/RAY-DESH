@@ -14,6 +14,7 @@ import { RayEntrance } from '@/components/ui/ray-entrance';
 import { BirthdayEntrance } from '@/components/birthday/BirthdayEntrance';
 import { calculateLocalISTBirthdayStatus, fetchAuthoritativeBirthdayStatus, watchForMidnightTransition } from '@/lib/birthday-ist';
 import { NotificationPermissionPrompt } from '@/components/ui/notification-permission-prompt';
+import { GrainDissolve } from '@/components/ui/grain-dissolve';
 import { useApp } from '@/stores/app-context';
 import { chatService } from '@/services/chat.service';
 import { Heart, Lock } from 'lucide-react';
@@ -67,6 +68,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const isChat = pathname === '/chat';
   const isReels = pathname === '/reels';
+  const isHome = pathname === '/dashboard';
 
   // Keep Socket.IO connected globally while authenticated for real-time chat, presence & notifications
   useEffect(() => {
@@ -87,18 +89,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     Boolean(localStorage.getItem('couple_auth_token') || localStorage.getItem('auth_token'));
 
   if (!hasMounted || (!isAuthenticated && !hasLocalToken)) {
-    return (
-      <div className="flex h-screen h-dvh w-full items-center justify-center bg-[#050505] text-[#E5E5E5] p-4">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#151515] border border-white/10 shadow-lg">
-            <Lock className="h-5 w-5 text-white animate-pulse" />
-          </div>
-          <p className="font-mono text-xs text-[#777777] uppercase tracking-widest">
-            AUTHENTICATING RAY...
-          </p>
-        </div>
-      </div>
-    );
+    return <div className="h-screen h-dvh w-full bg-[#050505]" />;
   }
 
   return (
@@ -106,7 +97,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* 1. Standard App Entrance (Only on regular days) */}
       <AnimatePresence>
         {showEntrance && (
-          <RayEntrance onComplete={() => setEntranceDismissed(true)} />
+          <RayEntrance
+            portraitSrc="/icons/ray-desh-img.jpeg"
+            onComplete={() => setEntranceDismissed(true)}
+          />
         )}
       </AnimatePresence>
 
@@ -127,32 +121,59 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       </AnimatePresence>
 
-      <div className="flex h-screen h-dvh w-full overflow-hidden bg-[#050505] text-[#E5E5E5] select-none antialiased">
+      {!showEntrance && !showBirthdayEntrance && (
+        <div className="flex h-screen h-dvh w-full overflow-hidden bg-[#050505] text-[#E5E5E5] select-none antialiased">
       {/* Left Desktop Sidebar */}
       <Sidebar />
 
       {/* Main View Area */}
       <div className="relative flex flex-1 flex-col overflow-hidden min-w-0">
-        {!isReels && <Header />}
+        {/* Grained Portrait Background: all screens on Home, big screens (md+) on all other sections */}
+        {!isReels && (
+          <div
+            aria-hidden="true"
+            className={cn(
+              'pointer-events-none absolute inset-0 z-0 items-center justify-center overflow-hidden opacity-35',
+              isHome ? 'flex' : 'hidden md:flex'
+            )}
+          >
+            <div className="relative w-[90vw] max-w-[380px] sm:max-w-lg aspect-[3/4] max-h-[76dvh] sm:max-h-[84dvh] mx-auto">
+              <GrainDissolve
+                src="/icons/ray-desh-img.jpeg"
+                alt="Ray & Desh background portrait"
+                color="#f3efe8"
+                mode="mono"
+                density={0.95}
+                force={0.5}
+                focus={[0.5, 0.45]}
+              />
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_35%,#050505_95%)]" />
+            </div>
+          </div>
+        )}
 
-        <main
-          className={cn(
-            'flex-1 min-h-0 w-full',
-            isReels
-              ? 'overflow-hidden flex flex-col p-0 h-full w-full bg-black'
-              : isChat
-              ? 'overflow-hidden flex flex-col pb-16 md:pb-0'
-              : 'overflow-y-auto pb-24 md:pb-12'
-          )}
-        >
-          {children}
-        </main>
+        <div className="relative z-10 flex flex-1 flex-col overflow-hidden min-w-0">
+          {!isReels && <Header />}
 
-        {/* Persistent Mini Music Player */}
-        <MiniPlayer />
+          <main
+            className={cn(
+              'flex-1 min-h-0 w-full',
+              isReels
+                ? 'overflow-hidden flex flex-col p-0 h-full w-full bg-black'
+                : isChat
+                ? 'overflow-hidden flex flex-col pb-16 md:pb-0'
+                : 'overflow-y-auto pb-24 md:pb-12'
+            )}
+          >
+            {children}
+          </main>
 
-        {/* Mobile Navigation */}
-        <MobileNav />
+          {/* Persistent Mini Music Player */}
+          <MiniPlayer />
+
+          {/* Mobile Navigation */}
+          <MobileNav />
+        </div>
       </div>
 
       {/* Floating Interactive Hearts Overlay */}
@@ -173,6 +194,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <BirthdayCelebration />
       <NotificationPermissionPrompt />
     </div>
+      )}
     </>
   );
 }

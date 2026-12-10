@@ -16,6 +16,7 @@ const PRECACHE_ASSETS = [
   OFFLINE_URL,
   '/manifest.json',
   '/icons/app-icon-web.png',
+  '/icons/ray-desh-img.jpeg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/icon-maskable.png',

@@ -180,6 +180,7 @@ class AuthService {
       }
 
       if (typeof window !== 'undefined') {
+        sessionStorage.removeItem('ray_intro_shown');
         localStorage.setItem(SESSION_KEY, 'true');
         localStorage.setItem(STORAGE_KEY, mappedRole);
         localStorage.setItem(PROFILES_STORAGE_KEY, JSON.stringify(this.users));
@@ -362,6 +363,7 @@ class AuthService {
       user_2: { ...partnerUser },
     };
     if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('ray_intro_shown');
       localStorage.removeItem(SESSION_KEY);
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(PROFILES_STORAGE_KEY);

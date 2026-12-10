@@ -123,9 +123,9 @@ export function MemoriesFeed({ memories, isLoading }: MemoriesFeedProps) {
   };
 
   return (
-    <section className="rounded-3xl border border-white/10 bg-[#0B0B0B] p-4 sm:p-8 shadow-md space-y-6">
+    <section className="space-y-6">
       {/* Section Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
         <div>
           <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-[#888888] mb-1">
             <Camera className="h-3.5 w-3.5 text-white" />
@@ -430,25 +430,25 @@ function MemoryFeedCard({
     <motion.article
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`clay-card rounded-3xl overflow-hidden bg-[#0F0F0F] shadow-xl ${
+      className={`rounded-2xl overflow-hidden bg-[#0A0A0A]/90 ${
         isSpecialMoment
-          ? 'border border-amber-200/35 shadow-[0_14px_45px_-15px_rgba(251,191,36,0.2)]'
+          ? 'border border-amber-200/25'
           : isSadMoment
-          ? 'border border-sky-300/25 shadow-[0_14px_45px_-15px_rgba(125,211,252,0.14)]'
-          : 'border border-white/10'
+          ? 'border border-sky-300/20'
+          : 'border border-white/[0.07]'
       }`}
     >
       {/* Card Header */}
-      <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <UserAvatar src={authorAvatar} name={authorName} size="md" />
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-serif text-sm text-white font-normal truncate">
+      <div className="px-4 sm:px-5 py-3.5 flex items-start sm:items-center justify-between gap-2 sm:gap-3">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+          <UserAvatar src={authorAvatar} name={authorName} size="md" className="shrink-0" />
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:gap-1.5 min-w-0">
+              <span className="font-serif text-sm text-white font-normal truncate leading-tight">
                 {authorName}
               </span>
-              <span className="text-[10px] font-mono text-[#666666]">•</span>
-              <span className="text-[11px] font-mono text-[#888888] shrink-0">
+              <span className="hidden sm:inline text-[10px] font-mono text-[#666666]">•</span>
+              <span className="text-[11px] font-mono text-[#888888] truncate leading-tight">
                 {formatDate(memory.date, 'short')}
                 {memory.time ? ` · ${memory.time}` : ''}
               </span>
@@ -660,13 +660,13 @@ function MemoryFeedCard({
 
             <Link
               href={`/memories/${memory.id}`}
-              className="text-xs font-mono text-[#888888] hover:text-white transition-colors flex items-center gap-1.5"
+              className="hidden sm:flex text-xs font-mono text-[#888888] hover:text-white transition-colors items-center gap-1.5"
             >
-              <Calendar className="h-3.5 w-3.5" />
+              <Calendar className="h-3.5 w-3.5 shrink-0" />
               <span>{formatDate(memory.date, 'long')}</span>
               {memory.time && (
                 <>
-                  <Clock className="h-3.5 w-3.5 ml-1" />
+                  <Clock className="h-3.5 w-3.5 ml-1 shrink-0" />
                   <span>{memory.time}</span>
                 </>
               )}
@@ -678,7 +678,7 @@ function MemoryFeedCard({
             onClick={handleToggleFavorite}
             aria-label={memory.isFavorite ? 'Remove from favorites' : 'Save to favorites'}
             title={memory.isFavorite ? 'Saved in Favorites' : 'Save to Favorites'}
-            className="flex items-center gap-1.5 text-xs text-[#CCCCCC] hover:text-white transition-colors"
+            className="flex items-center gap-1.5 text-xs text-[#CCCCCC] hover:text-white transition-colors shrink-0"
           >
             <Bookmark
               className={`h-5 w-5 transition-transform active:scale-90 ${
@@ -687,6 +687,23 @@ function MemoryFeedCard({
             />
           </button>
         </div>
+
+        {/* Mobile Date & Time Row */}
+        <Link
+          href={`/memories/${memory.id}`}
+          className="flex sm:hidden flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-[#888888] hover:text-white transition-colors"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <Calendar className="h-3.5 w-3.5 shrink-0" />
+            <span>{formatDate(memory.date, 'long')}</span>
+          </span>
+          {memory.time && (
+            <span className="inline-flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5 shrink-0" />
+              <span>{memory.time}</span>
+            </span>
+          )}
+        </Link>
 
         {/* Title & Story Details */}
         <div className="space-y-1.5">
@@ -734,7 +751,7 @@ function MemoryFeedCard({
 
         {/* Comments Preview & List */}
         {comments.length > 0 && (
-          <div className="pt-2 border-t border-white/5 space-y-2">
+          <div className="pt-1 space-y-2">
             {comments.length > 2 && !showAllComments && (
               <button
                 type="button"
@@ -766,7 +783,7 @@ function MemoryFeedCard({
         {/* Inline Add Comment Form */}
         <form
           onSubmit={handleAddComment}
-          className="pt-2 border-t border-white/5 flex items-center gap-2"
+          className="pt-1 flex items-center gap-2"
         >
           <UserAvatar src={currentUser.avatar} name={currentUser.name} size="xs" />
           <input
@@ -775,7 +792,7 @@ function MemoryFeedCard({
             value={commentText}
             onChange={(e) => setCommentText(e.target.value)}
             placeholder={`Add a comment as ${currentUser.name}...`}
-            className="clay-input flex-1 h-9 px-3 text-xs text-white placeholder-[#666666]"
+            className="flex-1 h-9 rounded-full bg-white/[0.04] px-3.5 text-xs text-white placeholder-[#666666] focus:outline-none focus:bg-white/[0.07] transition-colors"
           />
           <button
             type="submit"

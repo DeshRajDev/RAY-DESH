@@ -185,7 +185,7 @@ export default function DashboardPage() {
         {/* Floating Cloud Reminder Popup above Good Afternoon card */}
         <DailyThoughtCloudCard />
 
-        <section className="relative rounded-3xl border border-white/10 bg-gradient-to-b from-[#141414] to-[#0A0A0A] px-6 pb-6 pt-9 sm:px-10 sm:pb-10 sm:pt-11 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.9),inset_0_1px_1px_rgba(255,255,255,0.15)] overflow-hidden">
+        <section className="relative rounded-3xl border border-white/15 bg-black/15 backdrop-blur-[2px] px-6 pb-6 pt-9 sm:px-10 sm:pb-10 sm:pt-11 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.12)] overflow-hidden">
           {/* Subtle ambient lighting */}
           <div className="absolute top-0 right-1/4 h-56 w-56 rounded-full bg-white/5 blur-3xl pointer-events-none" />
 

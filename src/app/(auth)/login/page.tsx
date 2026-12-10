@@ -83,18 +83,7 @@ export default function LoginPage() {
   };
 
   if (checkingSession) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#050505] p-4 text-[#E5E5E5] select-none">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#151515] border border-white/10 shadow-lg">
-            <Lock className="h-5 w-5 text-white animate-pulse" />
-          </div>
-          <p className="font-mono text-xs text-[#777777] uppercase tracking-widest">
-            RESTORING SESSION...
-          </p>
-        </div>
-      </div>
-    );
+    return <div className="min-h-screen bg-[#050505]" />;
   }
 
   return (
@@ -106,11 +95,11 @@ export default function LoginPage() {
       >
         {/* Brand Header */}
         <div className="text-center space-y-2">
-          <div className="relative mx-auto flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-b from-[#252525] to-[#121212] border border-white/20 shadow-[0_4px_16px_rgba(0,0,0,0.8),inset_0_1px_1px_rgba(255,255,255,0.2)]">
+          <div className="relative mx-auto flex h-16 w-16 items-center justify-center overflow-hidden">
             <img
               src="/icons/app-icon-web.png"
               alt="Ray"
-              className="h-12 w-12 object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]"
+              className="h-12 w-12 object-contain]"
             />
           </div>
           <div className="flex items-center justify-center gap-2">
