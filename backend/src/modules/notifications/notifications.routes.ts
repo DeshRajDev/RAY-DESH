@@ -56,7 +56,8 @@ router.post('/mark-all-read', authenticate, requireCouple, async (req: Authentic
 // GET VAPID public key
 router.get('/vapid-public-key', (_req: any, res: Response) => {
   const { env } = require('../../config/env');
-  const publicKey = env.VAPID_PUBLIC_KEY || process.env.VAPID_PUBLIC_KEY;
+  const { normalizeVapidKey } = require('../../services/push.service');
+  const publicKey = normalizeVapidKey(env.VAPID_PUBLIC_KEY || process.env.VAPID_PUBLIC_KEY);
   if (!publicKey) {
     return sendError(
       res,

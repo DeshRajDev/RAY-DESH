@@ -6,12 +6,23 @@ import mongoose from 'mongoose';
 
 let isVapidInitialized = false;
 
+export function normalizeVapidKey(raw?: string): string {
+  if (!raw) return '';
+  return raw
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .replace(/\s+/g, '')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
+}
+
 export function initVapid(): boolean {
   if (isVapidInitialized) return true;
 
-  const publicKey = env.VAPID_PUBLIC_KEY || process.env.VAPID_PUBLIC_KEY;
-  const privateKey = env.VAPID_PRIVATE_KEY || process.env.VAPID_PRIVATE_KEY;
-  const subject = env.VAPID_SUBJECT || process.env.VAPID_SUBJECT || 'mailto:contact@ray.app';
+  const publicKey = normalizeVapidKey(env.VAPID_PUBLIC_KEY || process.env.VAPID_PUBLIC_KEY);
+  const privateKey = normalizeVapidKey(env.VAPID_PRIVATE_KEY || process.env.VAPID_PRIVATE_KEY);
+  const subject = (env.VAPID_SUBJECT || process.env.VAPID_SUBJECT || 'mailto:contact@ray.app').trim();
 
   if (!publicKey || !privateKey) {
     logger.warn('⚠️ Web Push VAPID keys not configured in environment. Push notifications are disabled until VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY are set.');
