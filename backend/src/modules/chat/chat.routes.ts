@@ -26,14 +26,24 @@ router.get('/messages', authenticate, requireCouple, async (req: AuthenticatedRe
 
     const messages = await Message.find(query)
       .sort({ createdAt: -1 })
-      .limit(limit);
+      .limit(limit)
+      .lean();
 
     // Return in ascending chronological order for chat view with guaranteed senderRole
     const partner1Str = (req.couple?.partner1Id || '').toString();
     const formatted = messages.reverse().map((m: any) => {
-      const json = m.toJSON();
+      const senderId = m.senderId ? m.senderId.toString() : '';
+      const receiverId = m.receiverId ? m.receiverId.toString() : '';
+      const json: any = {
+        ...m,
+        id: m._id.toString(),
+        senderId,
+        receiverId,
+        _id: undefined,
+        __v: undefined,
+      };
       if (!json.senderRole) {
-        json.senderRole = (json.senderId === partner1Str || json.senderId === 'user_1') ? 'partner1' : 'partner2';
+        json.senderRole = (senderId === partner1Str || senderId === 'user_1') ? 'partner1' : 'partner2';
       }
       return json;
     });

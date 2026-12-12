@@ -40,14 +40,10 @@ export function NotificationPermissionPrompt() {
 
   const handleEnable = async () => {
     setIsEnabling(true);
+    localStorage.setItem(PROMPT_DISMISSED_KEY, 'true');
+    setShowPrompt(false);
     try {
-      const permission = await notificationService.requestPermission();
-      if (permission === 'granted') {
-        setShowPrompt(false);
-      } else {
-        localStorage.setItem(PROMPT_DISMISSED_KEY, 'true');
-        setShowPrompt(false);
-      }
+      await notificationService.requestPermission();
     } catch (err) {
       console.warn('Notification permission error:', err);
     } finally {

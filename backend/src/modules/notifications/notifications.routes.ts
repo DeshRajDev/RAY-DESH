@@ -108,4 +108,27 @@ router.delete('/push-subscription', authenticate, requireCouple, async (req: Aut
   }
 });
 
+// POST send test push notification to current user's subscribed devices
+router.post('/test-push', authenticate, requireCouple, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { sendPushToUser, isPushConfigured } = require('../../services/push.service');
+    const configured = isPushConfigured();
+    if (!configured) {
+      return sendError(res, 'Web Push VAPID keys are not configured on the server.', 503);
+    }
+
+    const result = await sendPushToUser(req.user!.id, {
+      title: req.user?.name || 'Ray',
+      body: 'Test notification & app badge check ❤️',
+      url: '/chat',
+      data: { type: 'test', unreadCount: 1 },
+    });
+
+    return sendSuccess(res, { ...result, configured });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Failed to send test push';
+    return sendError(res, msg, 500);
+  }
+});
+
 export const notificationRoutes = router;

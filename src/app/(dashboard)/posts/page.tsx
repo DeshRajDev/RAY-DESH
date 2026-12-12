@@ -14,8 +14,8 @@ import { resolveAuthorName, resolveAuthorAvatar, isCurrentUser } from '@/lib/ide
 
 export default function PostsFeedPage() {
   const { user, partner, openMediaViewer, triggerHeartEffect } = useApp();
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [posts, setPosts] = useState<Post[]>(() => postService.getCachedPosts());
+  const [isLoading, setIsLoading] = useState(() => postService.getCachedPosts().length === 0);
   const [newPostContent, setNewPostContent] = useState('');
   const [newPostPhoto, setNewPostPhoto] = useState('');
   const [isMediaPickerOpen, setIsMediaPickerOpen] = useState(false);

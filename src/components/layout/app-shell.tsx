@@ -143,8 +143,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 alt="Ray & Desh background portrait"
                 color="#f3efe8"
                 mode="mono"
-                density={0.95}
-                force={0.5}
+                density={0.85}
+                force={0}
                 focus={[0.5, 0.45]}
               />
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_35%,#050505_95%)]" />

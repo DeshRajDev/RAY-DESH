@@ -86,8 +86,8 @@ const WALLPAPER_PRESETS: { id: string; name: string; url: string; preview: strin
 export default function ChatPage() {
   const router = useRouter();
   const { user, partner, couple, openMediaViewer, triggerHeartEffect } = useApp();
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [messages, setMessages] = useState<Message[]>(() => chatService.getCachedMessages());
+  const [isLoading, setIsLoading] = useState(() => chatService.getCachedMessages().length === 0);
   const [inputText, setInputText] = useState('');
   const [replyMessage, setReplyMessage] = useState<Message | null>(null);
   const [editingMessage, setEditingMessage] = useState<Message | null>(null);

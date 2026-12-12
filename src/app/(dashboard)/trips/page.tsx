@@ -7,6 +7,7 @@ import { Plus, Compass, MapPin, Calendar, Camera, ArrowRight, Clock, Map } from 
 import { useApp } from '@/stores/app-context';
 import { Trip } from '@/types';
 import { tripService } from '@/services/trip.service';
+import { ScrollableTabs } from '@/components/ui/scrollable-tabs';
 import { Modal } from '@/components/ui/modal';
 import { formatDate } from '@/lib/date-utils';
 
@@ -48,7 +49,7 @@ export default function TripsPage() {
       ],
       photos: [newCover || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&auto=format&fit=crop&q=80'],
       notes: newNotes.trim() || undefined,
-      status: newStatus,
+      status: (newStatus === 'planning' ? 'planned' : newStatus) as Trip['status'],
     });
 
     setIsAddModalOpen(false);
@@ -59,9 +60,17 @@ export default function TripsPage() {
     setNewNotes('');
   };
 
+  const isPlannedStatus = (status?: string) =>
+    status === 'planned' || status === 'planning' || status === 'ongoing';
+
+  const completedCount = trips.filter(t => t.status === 'completed').length;
+  const plannedCount = trips.filter(t => isPlannedStatus(t.status)).length;
+
   const filteredTrips = selectedStatus === 'all'
     ? trips
-    : trips.filter(t => t.status === selectedStatus);
+    : selectedStatus === 'completed'
+    ? trips.filter(t => t.status === 'completed')
+    : trips.filter(t => isPlannedStatus(t.status));
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-8 py-6 space-y-8">
@@ -88,26 +97,26 @@ export default function TripsPage() {
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex items-center gap-2 border-b border-white/10 pb-4">
+      <ScrollableTabs>
         <button
           onClick={() => setSelectedStatus('all')}
-          className={`clay-pill ${selectedStatus === 'all' ? 'active' : 'text-[#888888] hover:text-white'}`}
+          className={`clay-pill shrink-0 whitespace-nowrap ${selectedStatus === 'all' ? 'active' : 'text-[#888888] hover:text-white'}`}
         >
           All Expeditions ({trips.length})
         </button>
         <button
           onClick={() => setSelectedStatus('completed')}
-          className={`clay-pill ${selectedStatus === 'completed' ? 'active' : 'text-[#888888] hover:text-white'}`}
+          className={`clay-pill shrink-0 whitespace-nowrap ${selectedStatus === 'completed' ? 'active' : 'text-[#888888] hover:text-white'}`}
         >
-          Completed Journeys
+          Completed Journeys ({completedCount})
         </button>
         <button
           onClick={() => setSelectedStatus('planning')}
-          className={`clay-pill ${selectedStatus === 'planning' ? 'active' : 'text-[#888888] hover:text-white'}`}
+          className={`clay-pill shrink-0 whitespace-nowrap ${selectedStatus === 'planning' ? 'active' : 'text-[#888888] hover:text-white'}`}
         >
-          Upcoming / Planning
+          Upcoming / Planning ({plannedCount})
         </button>
-      </div>
+      </ScrollableTabs>
 
       {/* Trips Grid */}
       {filteredTrips.length === 0 ? (
@@ -138,7 +147,7 @@ export default function TripsPage() {
               {/* Cover Image */}
               <div className="relative h-60 w-full bg-black">
                 <img
-                  src={trip.coverPhoto}
+                  src={trip.coverPhoto || trip.coverUrl}
                   alt={trip.title}
                   className="h-full w-full object-cover grayscale group-hover:grayscale-0 group-hover:scale-105 transition-all duration-500"
                 />
@@ -153,8 +162,8 @@ export default function TripsPage() {
               <div className="p-6 space-y-4">
                 <div>
                   <div className="flex items-center gap-1.5 text-xs font-mono text-[#AAAAAA] mb-1">
-                    <MapPin className="h-3.5 w-3.5 text-white" />
-                    <span>{trip.destination}, {trip.country}</span>
+                    <MapPin className="h-3.5 w-3.5 text-white shrink-0" />
+                    <span className="truncate">{trip.destination}{trip.country ? `, ${trip.country}` : ''}</span>
                   </div>
                   <h3 className="font-serif text-2xl text-white font-normal group-hover:underline">
                     {trip.title}
@@ -171,7 +180,11 @@ export default function TripsPage() {
                 <div className="flex items-center justify-between pt-4 border-t border-white/5 text-xs font-mono text-[#666666]">
                   <span className="flex items-center gap-1">
                     <Calendar className="h-3 w-3" />
-                    {formatDate(trip.startDate, 'short')} – {formatDate(trip.endDate, 'short')}
+                    {(() => {
+                      const s = formatDate(trip.startDate, 'short') || trip.startDate;
+                      const e = formatDate(trip.endDate, 'short') || trip.endDate;
+                      return s === e ? s : `${s} – ${e}`;
+                    })()}
                   </span>
                   <span className="flex items-center gap-1 text-white group-hover:translate-x-1 transition-transform">
                     Explore Itinerary <ArrowRight className="h-3 w-3" />

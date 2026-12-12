@@ -90,10 +90,14 @@ export function initializeSockets(server: HttpServer): Server {
 
     if (isFirstConnection) {
       const now = new Date();
-      await User.findByIdAndUpdate(user.id, {
-        isOnline: true,
-        lastHeartbeatAt: now,
-      });
+      try {
+        await User.findByIdAndUpdate(user.id, {
+          isOnline: true,
+          lastHeartbeatAt: now,
+        });
+      } catch (err: any) {
+        logger.warn(`⚠️ Failed to update online status on connect for ${user.id}: ${err?.message || err}`);
+      }
       socket.to(roomName).emit('presence:update', {
         userId: user.id,
         isOnline: true,
@@ -123,7 +127,11 @@ export function initializeSockets(server: HttpServer): Server {
     // Handle presence heartbeat from client
     socket.on('presence:heartbeat', async () => {
       const now = new Date();
-      await User.findByIdAndUpdate(user.id, { lastHeartbeatAt: now });
+      try {
+        await User.findByIdAndUpdate(user.id, { lastHeartbeatAt: now });
+      } catch (err: any) {
+        logger.warn(`⚠️ Heartbeat DB update skipped for ${user.id}: ${err?.message || err}`);
+      }
     });
 
     // Register modular feature handlers
@@ -136,11 +144,15 @@ export function initializeSockets(server: HttpServer): Server {
         if (userSockets.size === 0) {
           userSocketsMap.delete(user.id);
           const lastSeenAt = new Date();
-          await User.findByIdAndUpdate(user.id, {
-            isOnline: false,
-            lastSeenAt,
-            lastSeen: lastSeenAt.toISOString(),
-          });
+          try {
+            await User.findByIdAndUpdate(user.id, {
+              isOnline: false,
+              lastSeenAt,
+              lastSeen: lastSeenAt.toISOString(),
+            });
+          } catch (err: any) {
+            logger.warn(`⚠️ Failed to update offline status on disconnect for ${user.id}: ${err?.message || err}`);
+          }
           logger.info(`🔌 User went offline: ${user.name} (${user.id})`);
           socket.to(roomName).emit('presence:update', {
             userId: user.id,

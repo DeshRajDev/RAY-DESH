@@ -148,7 +148,7 @@ export function GrainDissolve({
       w = rect.width;
       h = rect.height;
       if (!w || !h) return;
-      dpr = Math.min(2, window.devicePixelRatio || 1);
+      dpr = Math.min(1.5, window.devicePixelRatio || 1);
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr);
       gl.viewport(0, 0, cv.width, cv.height);
@@ -188,7 +188,9 @@ export function GrainDissolve({
       }
       const span = Math.max(24, hi - lo);
 
-      const gap = 2.1 / Math.sqrt(Math.max(0.3, density));
+      const areaScale = w * h > 0 ? Math.sqrt((w * h) / (380 * 500)) : 1;
+      const effectiveDensity = Math.min(density, areaScale > 1.2 ? density * 0.75 : density);
+      const gap = Math.max(2.2, 2.3 / Math.sqrt(Math.max(0.3, effectiveDensity)));
       const ink = hex(color);
       const P: number[] = [],
         C: number[] = [],
@@ -298,6 +300,7 @@ export function GrainDissolve({
 
     const wake = () => {
       if (running || !visible || !n || reduced) return;
+      if (started && time >= 2.2 && settings.current.force <= 0) return;
       running = true;
       last = performance.now();
       raf = requestAnimationFrame(frame);
@@ -312,11 +315,11 @@ export function GrainDissolve({
       pointer.last = now;
       const r = el.getBoundingClientRect();
       pointer.inside = e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom;
-      if (pointer.inside) wake();
+      if (pointer.inside && settings.current.force > 0) wake();
     };
 
     const onDown = (e: PointerEvent) => {
-      if (reduced) return;
+      if (reduced || settings.current.force <= 0) return;
       const r = el.getBoundingClientRect();
       const mx = e.clientX - r.left,
         my = e.clientY - r.top;

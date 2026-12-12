@@ -53,8 +53,8 @@ function isVideoUrl(url: string): boolean {
 export default function MemoriesPage() {
   const { user, openMediaViewer, triggerHeartEffect } = useApp();
 
-  const [memories, setMemories] = useState<Memory[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [memories, setMemories] = useState<Memory[]>(() => memoryService.getCachedMemories());
+  const [isLoading, setIsLoading] = useState(() => memoryService.getCachedMemories().length === 0);
   const [selectedCategory, setSelectedCategory] = useState<MemoryCategory>('All');
   const [searchQuery, setSearchQuery] = useState('');
 

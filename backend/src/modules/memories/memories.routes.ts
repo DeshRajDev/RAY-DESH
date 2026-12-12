@@ -17,6 +17,7 @@ import { Journal } from '../../models/Journal';
 import { LoveLetter } from '../../models/LoveLetter';
 import { env } from '../../config/env';
 import { sendSuccess, sendError } from '../../utils/response';
+import { redisService } from '../../services/redis.service';
 
 const router = Router();
 
@@ -30,6 +31,21 @@ const MEMORY_CATEGORIES = [
   'Special Moments',
   'Sad Moments',
 ] as const;
+
+async function invalidateMemoriesCache(couple: any, userId: string, memoryId?: string): Promise<void> {
+  const userIds = redisService.getCoupleUserIds(couple, userId);
+  const categories = ['All', ...MEMORY_CATEGORIES];
+  const keys: string[] = [];
+  for (const uid of userIds) {
+    for (const cat of categories) {
+      keys.push(redisService.userKey(uid, 'memories', cat));
+    }
+    if (memoryId) {
+      keys.push(redisService.userKey(uid, 'memory', memoryId));
+    }
+  }
+  await redisService.delMany(keys);
+}
 
 function isPersistentMediaUrl(url: string): boolean {
   const trimmed = url.trim();
@@ -192,7 +208,13 @@ async function cleanupOrphanedMemoryMedia(coupleId: string, candidateUrls: strin
 // GET memories (with optional category filter)
 router.get('/', authenticate, requireCouple, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const category = req.query.category as string | undefined;
+    const category = (req.query.category as string | undefined) || 'All';
+    const cacheKey = redisService.userKey(req.user!.id, 'memories', category);
+    const cached = await redisService.getJson<any[]>(cacheKey);
+    if (cached) {
+      return sendSuccess(res, cached);
+    }
+
     const query: Record<string, unknown> = {
       coupleId: new mongoose.Types.ObjectId(req.couple!.id),
     };
@@ -201,8 +223,15 @@ router.get('/', authenticate, requireCouple, async (req: AuthenticatedRequest, r
       query.category = category;
     }
 
-    const memories = await Memory.find(query).sort({ date: -1, createdAt: -1 });
-    return sendSuccess(res, memories.map((m: any) => m.toJSON()));
+    const memories = await Memory.find(query).sort({ date: -1, createdAt: -1 }).lean();
+    const payload = memories.map((m: any) => ({
+      ...m,
+      id: m._id.toString(),
+      _id: undefined,
+      __v: undefined,
+    }));
+    void redisService.setJson(cacheKey, payload, 60);
+    return sendSuccess(res, payload);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to fetch memories';
     return sendError(res, msg, 500);
@@ -216,13 +245,21 @@ router.get('/:id', authenticate, requireCouple, async (req: AuthenticatedRequest
       return sendError(res, 'Memory not found', 404);
     }
 
+    const cacheKey = redisService.userKey(req.user!.id, 'memory', req.params.id);
+    const cached = await redisService.getJson<any>(cacheKey);
+    if (cached) {
+      return sendSuccess(res, cached);
+    }
+
     const memory = await Memory.findOne({
       _id: req.params.id,
       coupleId: req.couple!.id,
     });
 
     if (!memory) return sendError(res, 'Memory not found', 404);
-    return sendSuccess(res, memory.toJSON());
+    const payload = memory.toJSON();
+    void redisService.setJson(cacheKey, payload, 120);
+    return sendSuccess(res, payload);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to fetch memory';
     return sendError(res, msg, 500);
@@ -269,6 +306,8 @@ router.post(
         likes: 0,
         commentsCount: 0,
       });
+
+      await invalidateMemoriesCache(req.couple, req.user!.id, memory._id.toString());
 
       return sendSuccess(res, memory.toJSON(), 'Memory saved', 201);
     } catch (err: unknown) {
@@ -346,6 +385,8 @@ router.patch(
         void cleanupOrphanedMemoryMedia(req.couple!.id, removedUrls);
       }
 
+      await invalidateMemoriesCache(req.couple, req.user!.id, existing._id.toString());
+
       return sendSuccess(res, updated!.toJSON(), 'Memory updated');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to update memory';
@@ -362,6 +403,7 @@ router.post('/:id/favorite', authenticate, requireCouple, async (req: Authentica
 
     memory.isFavorite = !memory.isFavorite;
     await memory.save();
+    await invalidateMemoriesCache(req.couple, req.user!.id, memory._id.toString());
 
     return sendSuccess(res, memory.toJSON());
   } catch (err: unknown) {
@@ -389,6 +431,7 @@ router.post('/:id/like', authenticate, requireCouple, async (req: AuthenticatedR
 
     memory.likedBy = likedBy;
     await memory.save();
+    await invalidateMemoriesCache(req.couple, req.user!.id, memory._id.toString());
     return sendSuccess(res, memory.toJSON());
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to like memory';
@@ -417,6 +460,7 @@ router.post('/:id/comment', authenticate, requireCouple, async (req: Authenticat
     memory.commentsCount = memory.comments.length;
 
     await memory.save();
+    await invalidateMemoriesCache(req.couple, req.user!.id, memory._id.toString());
     return sendSuccess(res, memory.toJSON());
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to add comment';
@@ -447,6 +491,7 @@ router.delete(
       }
 
       await Memory.deleteOne({ _id: existing._id, coupleId: req.couple!.id });
+      await invalidateMemoriesCache(req.couple, req.user!.id, req.params.id);
 
       const candidateUrls = [...(existing.mediaUrls || []), existing.coverUrl].filter(Boolean);
       await cleanupOrphanedMemoryMedia(req.couple!.id, candidateUrls);

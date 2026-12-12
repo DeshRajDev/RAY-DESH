@@ -103,7 +103,7 @@ export default function TimelinePage() {
                 )}
               </div>
 
-              <h3 className="font-serif text-2xl text-white font-normal">
+              <h3 className="font-serif text-xl sm:text-2xl text-white font-normal">
                 {milestone.title}
               </h3>
 

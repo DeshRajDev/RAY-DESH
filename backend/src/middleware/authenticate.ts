@@ -5,6 +5,22 @@ import { Couple } from '../models/Couple';
 import { AuthenticatedRequest } from '../types';
 import { sendError } from '../utils/response';
 
+const coupleCache = new Map<string, { data: any; expiresAt: number }>();
+const COUPLE_CACHE_TTL_MS = 30_000;
+
+async function getCachedCouple(coupleId: string) {
+  const now = Date.now();
+  const cached = coupleCache.get(coupleId);
+  if (cached && cached.expiresAt > now) {
+    return cached.data;
+  }
+  const couple = await Couple.findById(coupleId).lean();
+  if (couple) {
+    coupleCache.set(coupleId, { data: couple, expiresAt: now + COUPLE_CACHE_TTL_MS });
+  }
+  return couple;
+}
+
 export async function authenticate(
   req: AuthenticatedRequest,
   res: Response,
@@ -35,7 +51,11 @@ export async function authenticate(
       return;
     }
 
-    const user = await User.findById(payload.userId);
+    const [user, prefetchedCouple] = await Promise.all([
+      User.findById(payload.userId).select('-passwordHash').lean(),
+      payload.coupleId ? getCachedCouple(payload.coupleId) : Promise.resolve(null),
+    ]);
+
     if (!user) {
       sendError(res, 'User associated with token not found.', 401, 'USER_NOT_FOUND', undefined, req.requestId);
       return;
@@ -68,7 +88,7 @@ export async function authenticate(
 
     // Load couple context if present
     if (user.coupleId) {
-      const couple = await Couple.findById(user.coupleId);
+      const couple = prefetchedCouple || (await getCachedCouple(user.coupleId.toString()));
       if (couple) {
         req.couple = {
           id: couple._id.toString(),

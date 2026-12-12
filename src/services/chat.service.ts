@@ -732,6 +732,10 @@ class ChatService {
     };
   }
 
+  public getCachedMessages(): Message[] {
+    return [...this.messages];
+  }
+
   // --- Message CRUD ---
   public async getMessages(): Promise<ApiResponse<Message[]>> {
     try {

@@ -36,6 +36,9 @@ const envSchema = z.object({
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().default('mailto:contact@ray.app'),
+  UPSTASH_REDIS_REST_URL: z.string().optional(),
+  UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
+  REDIS_KEY_PREFIX: z.string().default('ray'),
   DAILY_THOUGHTS_START_DATE: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'DAILY_THOUGHTS_START_DATE must be YYYY-MM-DD')

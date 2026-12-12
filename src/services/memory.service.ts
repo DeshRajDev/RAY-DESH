@@ -147,6 +147,11 @@ class MemoryService {
     }
   }
 
+  public getCachedMemories(category?: MemoryCategory): Memory[] {
+    if (!category || category === 'All') return [...this.memories];
+    return this.memories.filter((m) => m.category === category);
+  }
+
   public async getMemories(category?: MemoryCategory): Promise<ApiResponse<Memory[]>> {
     try {
       if (typeof window !== 'undefined') {

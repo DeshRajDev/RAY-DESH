@@ -40,6 +40,10 @@ class PostService {
     }
   }
 
+  public getCachedPosts(): Post[] {
+    return [...this.posts];
+  }
+
   public async getPosts(): Promise<ApiResponse<Post[]>> {
     try {
       if (typeof window !== 'undefined') {

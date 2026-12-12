@@ -98,7 +98,7 @@ export default function DatesPage() {
               key={item.id}
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
-              className="clay-card relative rounded-3xl p-6 sm:p-8 flex flex-col justify-between border border-white/10 bg-[#0F0F0F] shadow-lg"
+              className="clay-card relative rounded-3xl p-4 sm:p-8 flex flex-col justify-between border border-white/10 bg-[#0F0F0F] shadow-lg"
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
@@ -152,7 +152,7 @@ export default function DatesPage() {
               </div>
 
               {/* Footer Meta */}
-              <div className="flex items-center justify-between pt-4 border-t border-white/5 text-xs font-mono text-[#666666]">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-white/5 text-xs font-mono text-[#666666]">
                 <span className="flex items-center gap-1.5">
                   <Calendar className="h-3.5 w-3.5 text-white" />
                   {formatDate(item.date, 'medium')}

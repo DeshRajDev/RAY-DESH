@@ -4,17 +4,37 @@ import { requireCouple } from '../../middleware/authorize';
 import { AuthenticatedRequest } from '../../types';
 import { Post } from '../../models/Post';
 import { sendSuccess, sendError } from '../../utils/response';
+import { redisService } from '../../services/redis.service';
 import mongoose from 'mongoose';
 
 const router = Router();
 
+async function invalidatePostsCache(couple: any, userId: string): Promise<void> {
+  const userIds = redisService.getCoupleUserIds(couple, userId);
+  await redisService.delMany(userIds.map((uid) => redisService.userKey(uid, 'posts', 'all')));
+}
+
 // GET partner feed posts
 router.get('/', authenticate, requireCouple, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const cacheKey = redisService.userKey(req.user!.id, 'posts', 'all');
+    const cached = await redisService.getJson<any[]>(cacheKey);
+    if (cached) {
+      return sendSuccess(res, cached);
+    }
+
     const posts = await Post.find({ coupleId: req.couple!.id })
       .populate('authorId', 'name avatar nickname role')
-      .sort({ isPinned: -1, createdAt: -1 });
-    return sendSuccess(res, posts.map((p: any) => p.toJSON()));
+      .sort({ isPinned: -1, createdAt: -1 })
+      .lean();
+    const payload = posts.map((p: any) => ({
+      ...p,
+      id: p._id.toString(),
+      _id: undefined,
+      __v: undefined,
+    }));
+    void redisService.setJson(cacheKey, payload, 45);
+    return sendSuccess(res, payload);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to fetch posts';
     return sendError(res, msg, 500);
@@ -41,6 +61,7 @@ router.post('/', authenticate, requireCouple, async (req: AuthenticatedRequest, 
     });
 
     await post.populate('authorId', 'name avatar nickname role');
+    await invalidatePostsCache(req.couple, req.user!.id);
 
     return sendSuccess(res, post.toJSON(), 'Post created', 201);
   } catch (err: unknown) {
@@ -69,6 +90,7 @@ router.post('/:id/like', authenticate, requireCouple, async (req: AuthenticatedR
     }
 
     await post.save();
+    await invalidatePostsCache(req.couple, req.user!.id);
     return sendSuccess(res, post.toJSON());
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to like post';
@@ -94,6 +116,7 @@ router.post('/:id/comment', authenticate, requireCouple, async (req: Authenticat
     });
 
     await post.save();
+    await invalidatePostsCache(req.couple, req.user!.id);
     return sendSuccess(res, post.toJSON());
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to add comment';
@@ -111,6 +134,7 @@ router.delete('/:id', authenticate, requireCouple, async (req: AuthenticatedRequ
     });
 
     if (!post) return sendError(res, 'Post not found or unauthorized', 404);
+    await invalidatePostsCache(req.couple, req.user!.id);
 
     return sendSuccess(res, { id: req.params.id }, 'Post deleted');
   } catch (err: unknown) {

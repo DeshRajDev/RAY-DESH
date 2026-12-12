@@ -1,6 +1,7 @@
 import express, { Express, Request, Response } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import path from 'path';
 import { corsOptions } from './config/cors';
@@ -9,6 +10,7 @@ import { requestIdMiddleware } from './middleware/request-id';
 import { apiLimiter } from './middleware/rate-limit';
 import { errorHandler } from './middleware/error-handler';
 import { sendSuccess } from './utils/response';
+import { redisService } from './services/redis.service';
 
 // Route imports
 import { authRoutes } from './modules/auth/auth.routes';
@@ -37,6 +39,9 @@ import { dailyThoughtsRoutes } from './modules/daily-thoughts/daily-thoughts.rou
 export function createApp(): Express {
   const app = express();
 
+  // Response compression
+  app.use(compression());
+
   // Security headers
   app.use(helmet({
     crossOriginResourcePolicy: { policy: 'cross-origin' },
@@ -61,12 +66,14 @@ export function createApp(): Express {
   app.use('/songs', express.static(songsPath));
 
   // Health check endpoint
-  app.get('/health', (_req: Request, res: Response) => {
+  app.get('/health', async (_req: Request, res: Response) => {
+    const redis = await redisService.healthCheck();
     return sendSuccess(res, {
       status: 'healthy',
       timestamp: new Date().toISOString(),
       environment: env.NODE_ENV,
       version: '1.0.0',
+      redis,
     });
   });
 

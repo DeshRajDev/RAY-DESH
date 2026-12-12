@@ -105,8 +105,8 @@ export default function BucketListPage() {
       </div>
 
       {/* Progress Card */}
-      <div className="rounded-3xl border border-white/10 bg-[#0F0F0F] p-6 sm:p-8 shadow-md">
-        <div className="flex items-center justify-between mb-3">
+      <div className="rounded-3xl border border-white/10 bg-[#0F0F0F] p-4 sm:p-8 shadow-md">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-white" />
             <span className="text-xs font-mono uppercase tracking-wider text-[#AAAAAA]">

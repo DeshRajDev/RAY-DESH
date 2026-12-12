@@ -4,6 +4,7 @@ import { requireCouple } from '../../middleware/authorize';
 import { AuthenticatedRequest } from '../../types';
 import { User } from '../../models/User';
 import { sendSuccess, sendError } from '../../utils/response';
+import { redisService } from '../../services/redis.service';
 
 const router = Router();
 
@@ -38,6 +39,12 @@ router.get('/partner', authenticate, requireCouple, async (req: AuthenticatedReq
 // GET both profiles (current user and partner) with real avatars
 router.get('/profiles', authenticate, requireCouple, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    const cacheKey = redisService.userKey(req.user!.id, 'profiles');
+    const cached = await redisService.getJson<{ me: any; partner: any }>(cacheKey);
+    if (cached) {
+      return sendSuccess(res, cached);
+    }
+
     const partnerId = getPartnerId(req.couple!, req.user!.id);
     const [me, partner] = await Promise.all([
       User.findById(req.user!.id),
@@ -63,10 +70,13 @@ router.get('/profiles', authenticate, requireCouple, async (req: AuthenticatedRe
       }
     }
 
-    return sendSuccess(res, {
+    const payload = {
       me: meJson,
       partner: partnerJson,
-    });
+    };
+    void redisService.setJson(cacheKey, payload, 120);
+
+    return sendSuccess(res, payload);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to fetch profiles';
     return sendError(res, msg, 500);
@@ -122,6 +132,9 @@ router.patch('/profile', authenticate, async (req: AuthenticatedRequest, res: Re
     }
 
     const updated = await User.findByIdAndUpdate(req.user!.id, updates, { new: true });
+
+    const userIdsToInvalidate = redisService.getCoupleUserIds(req.couple, req.user!.id);
+    await redisService.delMany(userIdsToInvalidate.map((uid) => redisService.userKey(uid, 'profiles')));
 
     // Broadcast updated profile to couple room so partner sees avatar update immediately
     if (updated && updated.coupleId) {

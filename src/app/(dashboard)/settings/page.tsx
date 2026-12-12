@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Settings as SettingsIcon, Sun, Moon, Lock, Bell, Volume2, Shield, Download, Heart, LogOut, Check } from 'lucide-react';
 import { useApp } from '@/stores/app-context';
 import { userService } from '@/services/user.service';
+import { notificationService } from '@/services/notification.service';
+import { updateAppBadge } from '@/lib/badge';
 
 export default function SettingsPage() {
   const { couple, theme, setTheme, triggerHeartEffect } = useApp();
@@ -12,6 +14,45 @@ export default function SettingsPage() {
   const [customTitle, setCustomTitle] = useState(couple.customTitle);
   const [startDate, setStartDate] = useState(couple.relationshipStartDate.slice(0, 10));
   const [isSaved, setIsSaved] = useState(false);
+  const [notifPermission, setNotifPermission] = useState<string>('default');
+  const [testPushStatus, setTestPushStatus] = useState<string | null>(null);
+  const [isTestingPush, setIsTestingPush] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      setNotifPermission(Notification.permission);
+    }
+  }, []);
+
+  const handleEnablePush = async () => {
+    const perm = await notificationService.requestPermission();
+    setNotifPermission(perm);
+    if (perm === 'granted') {
+      const ok = await notificationService.subscribeToWebPush();
+      setTestPushStatus(ok ? 'Push notifications enabled & synced!' : 'Permission granted, but push subscription failed (check HTTPS/VAPID).');
+    } else {
+      setTestPushStatus(`Notification permission is "${perm}". Enable it in browser/site settings.`);
+    }
+  };
+
+  const handleTestPush = async () => {
+    setIsTestingPush(true);
+    setTestPushStatus(null);
+    try {
+      await notificationService.subscribeToWebPush();
+      const res = await notificationService.sendTestPush();
+      updateAppBadge(1);
+      if (res.sent > 0) {
+        setTestPushStatus(`Sent test push to ${res.sent} device(s) & set app badge to 1!`);
+      } else {
+        setTestPushStatus('No subscribed device found. Tap "Enable Notifications" first.');
+      }
+    } catch (err: any) {
+      setTestPushStatus(err?.message || 'Test push failed.');
+    } finally {
+      setIsTestingPush(false);
+    }
+  };
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,7 +194,47 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        {/* 4. Sanctuary Data & Cache Management */}
+        {/* 4. Push Notifications & App Badge Tester */}
+        <div className="clay-card p-6 rounded-3xl border border-white/10 bg-[#0F0F0F] space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-serif text-lg text-white flex items-center gap-2">
+              <Bell className="h-4 w-4 text-white" />
+              Push Notifications &amp; App Badge
+            </h3>
+            <span className="text-[10px] font-mono uppercase px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[#AAAAAA]">
+              Status: {notifPermission}
+            </span>
+          </div>
+          <p className="text-xs text-[#777777] font-light">
+            Enable mobile lock-screen notifications and test the unread badge on your installed app icon.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={handleEnablePush}
+              className="clay-btn clay-btn-secondary px-4 py-2 text-xs font-medium"
+            >
+              {notifPermission === 'granted' ? 'Re-sync Push Subscription' : 'Enable Notifications'}
+            </button>
+            <button
+              type="button"
+              onClick={handleTestPush}
+              disabled={isTestingPush}
+              className="clay-btn clay-btn-primary px-4 py-2 text-xs font-medium"
+            >
+              {isTestingPush ? 'Sending...' : 'Test Push & Badge'}
+            </button>
+          </div>
+
+          {testPushStatus && (
+            <p className="text-xs font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-3 py-2">
+              {testPushStatus}
+            </p>
+          )}
+        </div>
+
+        {/* 5. Sanctuary Data & Cache Management */}
         <div className="clay-card p-6 rounded-3xl border border-white/10 bg-[#0F0F0F] space-y-4">
           <h3 className="font-serif text-lg text-white">Sanctuary Data &amp; Cache</h3>
           <p className="text-xs text-[#777777] font-light">

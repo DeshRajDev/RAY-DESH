@@ -45,28 +45,32 @@ export default function TripDetailPage() {
       {/* Hero Cover */}
       <div className="relative h-80 sm:h-96 w-full rounded-3xl overflow-hidden border border-white/10 bg-black">
         <img
-          src={trip.coverPhoto}
+          src={trip.coverPhoto || trip.coverUrl}
           alt={trip.title}
           className="h-full w-full object-cover grayscale hover:grayscale-0 transition-all duration-500"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
 
-        <div className="absolute bottom-6 left-6 right-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div className="space-y-1">
+        <div className="absolute bottom-4 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-6 flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
+          <div className="space-y-1 min-w-0">
             <span className="rounded-full bg-white/10 backdrop-blur-md px-3 py-0.5 text-[10px] font-mono uppercase text-white">
               {trip.status}
             </span>
-            <h1 className="font-serif text-3xl sm:text-4xl text-white font-light">
+            <h1 className="font-serif text-2xl sm:text-4xl text-white font-light break-words">
               {trip.title}
             </h1>
             <p className="text-xs sm:text-sm text-[#AAAAAA] font-light flex items-center gap-1.5">
-              <MapPin className="h-3.5 w-3.5 text-white" />
-              {trip.destination}, {trip.country}
+              <MapPin className="h-3.5 w-3.5 text-white shrink-0" />
+              <span className="truncate">{trip.destination}{trip.country ? `, ${trip.country}` : ''}</span>
             </p>
           </div>
 
-          <div className="text-xs font-mono text-[#AAAAAA] bg-black/60 px-3 py-1.5 rounded-xl border border-white/10">
-            {formatDate(trip.startDate, 'medium')} – {formatDate(trip.endDate, 'medium')}
+          <div className="text-[11px] sm:text-xs font-mono text-[#AAAAAA] bg-black/60 px-3 py-1.5 rounded-xl border border-white/10 self-start sm:self-auto shrink-0">
+            {(() => {
+              const s = formatDate(trip.startDate, 'medium') || trip.startDate;
+              const e = formatDate(trip.endDate, 'medium') || trip.endDate;
+              return s === e ? s : `${s} – ${e}`;
+            })()}
           </div>
         </div>
       </div>
@@ -107,7 +111,7 @@ export default function TripDetailPage() {
           {trip.photos && trip.photos.length > 0 && (
             <div className="pt-4 space-y-3">
               <h3 className="font-serif text-xl text-white font-normal">Trip Snapshots</h3>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {trip.photos.map((photo, i) => (
                   <img
                     key={i}

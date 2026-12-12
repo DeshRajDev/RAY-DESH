@@ -16,6 +16,7 @@ export function PWAInstallPrompt() {
   const [isStandalone, setIsStandalone] = useState(false);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
   const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
 
   useEffect(() => {
@@ -46,35 +47,12 @@ export function PWAInstallPrompt() {
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
 
-    // 4. Register Service Worker with aggressive update detection & auto-apply
+    // 4. Register Service Worker with update detection & centered Update Now modal
     let updateInterval: ReturnType<typeof setInterval> | null = null;
     let handleVisibilityUpdate: (() => void) | null = null;
-    let handleControllerChange: (() => void) | null = null;
     let swRegistration: ServiceWorkerRegistration | null = null;
 
     if ('serviceWorker' in navigator && process.env.NODE_ENV !== 'development') {
-      const hadController = Boolean(navigator.serviceWorker.controller);
-      let reloading = false;
-
-      handleControllerChange = () => {
-        if (!hadController || reloading) return;
-        const activeEl = document.activeElement;
-        const isTyping =
-          activeEl &&
-          (activeEl.tagName === 'INPUT' ||
-            activeEl.tagName === 'TEXTAREA' ||
-            (activeEl as HTMLElement).isContentEditable);
-
-        if (isTyping) {
-          setUpdateAvailable(true);
-          return;
-        }
-        reloading = true;
-        window.location.reload();
-      };
-
-      navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange);
-
       navigator.serviceWorker
         .register('/sw.js', { updateViaCache: 'none' })
         .then((reg) => {
@@ -83,7 +61,7 @@ export function PWAInstallPrompt() {
 
           if (reg.waiting) {
             setWaitingWorker(reg.waiting);
-            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            setUpdateAvailable(true);
           }
 
           reg.addEventListener('updatefound', () => {
@@ -92,7 +70,7 @@ export function PWAInstallPrompt() {
               newWorker.addEventListener('statechange', () => {
                 if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
                   setWaitingWorker(newWorker);
-                  newWorker.postMessage({ type: 'SKIP_WAITING' });
+                  setUpdateAvailable(true);
                 }
               });
             }
@@ -117,9 +95,6 @@ export function PWAInstallPrompt() {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
       if (handleVisibilityUpdate) {
         document.removeEventListener('visibilitychange', handleVisibilityUpdate);
-      }
-      if (handleControllerChange && 'serviceWorker' in navigator) {
-        navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
       }
       if (updateInterval) {
         clearInterval(updateInterval);
@@ -146,19 +121,20 @@ export function PWAInstallPrompt() {
   };
 
   const handleUpdateApp = () => {
-    // Avoid refreshing if user is currently typing in an input or textarea
-    const activeEl = document.activeElement;
-    if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || (activeEl as HTMLElement).isContentEditable)) {
-      // Let user finish typing; notify softly
-      (activeEl as HTMLElement).blur();
-    }
+    setIsUpdating(true);
 
     if (waitingWorker) {
-      // Listen for controllerchange so we reload once the new worker takes over
-      navigator.serviceWorker?.addEventListener('controllerchange', () => {
+      let reloaded = false;
+      const triggerReload = () => {
+        if (reloaded) return;
+        reloaded = true;
         window.location.reload();
-      }, { once: true });
+      };
+
+      navigator.serviceWorker?.addEventListener('controllerchange', triggerReload, { once: true });
       waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+      // Fallback reload in case controllerchange already fired
+      setTimeout(triggerReload, 1500);
     } else {
       window.location.reload();
     }
@@ -170,29 +146,48 @@ export function PWAInstallPrompt() {
 
   return (
     <>
-      {/* Update Available Banner - Part 9 Requirement */}
+      {/* Centered Update Available Modal */}
       <AnimatePresence>
         {updateAvailable && (
-          <motion.div
-            initial={{ opacity: 0, y: 50, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 50, scale: 0.95 }}
-            className="fixed bottom-20 md:bottom-6 left-4 right-4 md:left-auto md:right-6 md:w-96 z-50 rounded-2xl border border-white/20 bg-[#101010]/95 backdrop-blur-xl p-4 shadow-2xl flex items-center justify-between gap-3"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-              <div className="min-w-0">
-                <p className="text-xs font-serif font-medium text-white truncate">A new Ray experience is ready ❤️</p>
-                <p className="text-[10px] text-[#888888] truncate">Fresh touches and sweet surprises are waiting</p>
-              </div>
-            </div>
-            <button
-              onClick={handleUpdateApp}
-              className="clay-btn clay-btn-primary px-3 py-1.5 text-[11px] font-medium shrink-0 hover:scale-105 active:scale-95 transition-all"
+          <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 backdrop-blur-md p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.92, y: 16 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.92, y: 16 }}
+              className="w-full max-w-sm rounded-3xl border border-white/20 bg-[#0E0E0E] p-6 shadow-[0_25px_70px_rgba(0,0,0,0.95),inset_0_1px_1px_rgba(255,255,255,0.15)] text-center space-y-4"
             >
-              Update Now
-            </button>
-          </motion.div>
+              <div className="mx-auto flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-[#181818] border border-white/15 shadow-lg">
+                <img
+                  src="/icons/app-icon-web.png?v=2"
+                  alt="Ray"
+                  className="h-12 w-12 object-contain"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] font-mono uppercase tracking-wider text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  Update Ready
+                </div>
+                <h3 className="font-serif text-xl font-light text-white">
+                  New Version Available
+                </h3>
+                <p className="text-xs text-[#888888] leading-relaxed">
+                  A fresh update with the latest fixes, features, and app icon is ready to install.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleUpdateApp}
+                disabled={isUpdating}
+                className="clay-btn clay-btn-primary w-full py-3 text-xs font-medium flex items-center justify-center gap-2 shadow-lg active:scale-95 transition-all"
+              >
+                <Download className="h-4 w-4" />
+                <span>{isUpdating ? 'Updating...' : 'Update Now'}</span>
+              </button>
+            </motion.div>
+          </div>
         )}
       </AnimatePresence>
 

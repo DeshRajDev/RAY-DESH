@@ -228,6 +228,11 @@ class NotificationService {
     return { success: true, data: newNotif };
   }
 
+  public async sendTestPush(): Promise<{ sent: number; failed: number }> {
+    const res = await ApiClient.post<{ success: boolean; data: { sent: number; failed: number } }>('/notifications/test-push');
+    return res?.data || { sent: 0, failed: 0 };
+  }
+
   public subscribe(listener: (notifications: NotificationItem[]) => void) {
     this.listeners.push(listener);
     return () => {

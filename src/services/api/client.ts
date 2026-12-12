@@ -21,6 +21,7 @@ export interface RequestOptions extends RequestInit {
 export class ApiClient {
   private static instance: ApiClient;
   private token: string | null = null;
+  private inflightGets: Map<string, Promise<unknown>> = new Map();
 
   private constructor() {
     if (typeof window !== 'undefined') {
@@ -100,29 +101,51 @@ export class ApiClient {
       ...headers,
     };
 
-    try {
-      const method = (customConfig.method || 'GET').toUpperCase();
-      const response = await fetch(url, {
-        credentials: 'include',
-        ...(method === 'GET' ? { cache: customConfig.cache ?? 'no-store' } : {}),
-        ...customConfig,
-        headers: defaultHeaders,
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        const err = new Error(errorData.message || `Request failed with status ${response.status}`);
-        (err as any).status = response.status;
-        (err as any).data = errorData;
-        throw err;
-      }
-
-      return await response.json();
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Unknown network error';
-      console.warn(`[ApiClient] Request to ${endpoint} routed through fallback handler:`, message);
-      throw err;
+    const method = (customConfig.method || 'GET').toUpperCase();
+    const isGetDedupe = method === 'GET' && !customConfig.signal;
+    if (isGetDedupe && this.inflightGets.has(url)) {
+      return this.inflightGets.get(url) as Promise<T>;
     }
+
+    const executeRequest = async (): Promise<T> => {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
+      try {
+        const response = await fetch(url, {
+          credentials: 'include',
+          signal: customConfig.signal ?? controller.signal,
+          ...(method === 'GET' ? { cache: customConfig.cache ?? 'no-store' } : {}),
+          ...customConfig,
+          headers: defaultHeaders,
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          const err = new Error(errorData.message || `Request failed with status ${response.status}`);
+          (err as any).status = response.status;
+          (err as any).data = errorData;
+          throw err;
+        }
+
+        return await response.json();
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Unknown network error';
+        console.warn(`[ApiClient] Request to ${endpoint} routed through fallback handler:`, message);
+        throw err;
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    };
+
+    if (isGetDedupe) {
+      const promise = executeRequest().finally(() => {
+        this.inflightGets.delete(url);
+      });
+      this.inflightGets.set(url, promise);
+      return promise;
+    }
+
+    return executeRequest();
   }
 
   public get<T>(endpoint: string, options?: RequestOptions): Promise<T> {

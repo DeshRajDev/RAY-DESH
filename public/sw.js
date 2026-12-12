@@ -9,26 +9,26 @@
  * 4. Only cache app shell, static assets, and offline fallback.
  */
 
-const CACHE_NAME = 'ray-sanctuary-shell-v2';
+const CACHE_NAME = 'ray-sanctuary-shell-v3';
 const OFFLINE_URL = '/offline';
 
 const PRECACHE_ASSETS = [
   OFFLINE_URL,
   '/manifest.json',
-  '/icons/app-icon-web.png',
+  '/icons/app-icon-web.png?v=2',
   '/icons/ray-desh-img.jpeg',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/icon-maskable.png',
-  '/icons/apple-touch-icon.png',
+  '/icons/icon-192.png?v=2',
+  '/icons/icon-512.png?v=2',
+  '/icons/icon-maskable.png?v=2',
+  '/icons/apple-touch-icon.png?v=2',
 ];
 
-// Install: Pre-cache static shell & offline fallback
+// Install: Pre-cache static shell & offline fallback (wait for user Update Now click)
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.addAll(PRECACHE_ASSETS);
-    }).then(() => self.skipWaiting())
+    })
   );
 });
 
