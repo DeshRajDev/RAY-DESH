@@ -57,11 +57,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. NEVER cache API requests, Socket.IO, auth endpoints, or uploads
+  // 2. NEVER cache API requests, Socket.IO, auth endpoints, uploads, manifest, or version.json
   if (
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/socket.io/') ||
     url.pathname.startsWith('/uploads/') ||
+    url.pathname === '/version.json' ||
+    url.pathname === '/manifest.json' ||
     url.searchParams.has('socket')
   ) {
     return; // Pass through to network directly

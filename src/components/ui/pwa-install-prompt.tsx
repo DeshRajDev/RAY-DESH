@@ -4,6 +4,8 @@ import React, { useState, useEffect } from 'react';
 import { Download, X, Share, PlusSquare, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
+const APP_VERSION = '2.1.0';
+
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
@@ -47,10 +49,27 @@ export function PWAInstallPrompt() {
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
 
-    // 4. Register Service Worker with update detection & centered Update Now modal
+    // 4. Register Service Worker + server version check so older installs always see Update Now
     let updateInterval: ReturnType<typeof setInterval> | null = null;
     let handleVisibilityUpdate: (() => void) | null = null;
     let swRegistration: ServiceWorkerRegistration | null = null;
+
+    const checkServerVersion = async () => {
+      try {
+        const res = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data?.version && data.version !== APP_VERSION) {
+          setUpdateAvailable(true);
+        }
+      } catch {
+        // Offline or unreachable — ignore silently
+      }
+    };
+
+    if (process.env.NODE_ENV !== 'development') {
+      void checkServerVersion();
+    }
 
     if ('serviceWorker' in navigator && process.env.NODE_ENV !== 'development') {
       navigator.serviceWorker
@@ -79,11 +98,13 @@ export function PWAInstallPrompt() {
           handleVisibilityUpdate = () => {
             if (document.visibilityState === 'visible') {
               swRegistration?.update().catch(() => {});
+              void checkServerVersion();
             }
           };
           document.addEventListener('visibilitychange', handleVisibilityUpdate);
           updateInterval = setInterval(() => {
             swRegistration?.update().catch(() => {});
+            void checkServerVersion();
           }, 5 * 60 * 1000);
         })
         .catch((err) => {
@@ -120,24 +141,36 @@ export function PWAInstallPrompt() {
     sessionStorage.setItem('pwa_install_dismissed', 'true');
   };
 
-  const handleUpdateApp = () => {
+  const handleUpdateApp = async () => {
     setIsUpdating(true);
 
-    if (waitingWorker) {
-      let reloaded = false;
-      const triggerReload = () => {
-        if (reloaded) return;
-        reloaded = true;
-        window.location.reload();
-      };
-
-      navigator.serviceWorker?.addEventListener('controllerchange', triggerReload, { once: true });
-      waitingWorker.postMessage({ type: 'SKIP_WAITING' });
-      // Fallback reload in case controllerchange already fired
-      setTimeout(triggerReload, 1500);
-    } else {
-      window.location.reload();
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        await reg?.update().catch(() => {});
+        const waiting = waitingWorker || reg?.waiting;
+        if (waiting) {
+          let reloaded = false;
+          const triggerReload = () => {
+            if (reloaded) return;
+            reloaded = true;
+            window.location.reload();
+          };
+          navigator.serviceWorker.addEventListener('controllerchange', triggerReload, { once: true });
+          waiting.postMessage({ type: 'SKIP_WAITING' });
+          setTimeout(triggerReload, 1500);
+          return;
+        }
+      }
+    } catch {
+      // Fallback to direct reload
     }
+
+    window.location.reload();
   };
 
   if (isStandalone && !updateAvailable) {
