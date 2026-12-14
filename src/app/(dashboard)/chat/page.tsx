@@ -625,8 +625,7 @@ export default function ChatPage() {
               src={partner.avatar}
               name={partner.name}
               size="md"
-              isOnline={partnerPresence.isOnline}
-              showOnlineBadge={true}
+              showOnlineBadge={false}
             />
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between">
@@ -641,9 +640,7 @@ export default function ChatPage() {
               </div>
               <div className="flex items-center justify-between mt-0.5">
                 <div className="flex items-center gap-1 text-xs text-[#888888] truncate max-w-[170px]">
-                  {isPartnerTyping ? (
-                    <span className="text-emerald-400 font-medium italic">typing...</span>
-                  ) : latestMessage ? (
+                  {latestMessage ? (
                     <>
                       {checkIsMe(latestMessage) && (
                         <span>
@@ -692,8 +689,7 @@ export default function ChatPage() {
               src={partner.avatar}
               name={partner.name}
               size="lg"
-              isOnline={partnerPresence.isOnline}
-              showOnlineBadge={true}
+              showOnlineBadge={false}
             />
             <div>
               <div className="flex items-center gap-2">
@@ -707,9 +703,6 @@ export default function ChatPage() {
                   </span>
                 )}
               </div>
-              <p className="text-[11px] font-mono leading-none mt-0.5">
-                {presenceSubtitle}
-              </p>
             </div>
           </div>
 
@@ -1054,24 +1047,6 @@ export default function ChatPage() {
                 </React.Fragment>
                 );
               })
-            )}
-
-            {/* Real-time Partner Typing Bubble in Chat Area */}
-            {isPartnerTyping && (
-              <motion.div
-                initial={{ opacity: 0, y: 5 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 5 }}
-                className="flex items-center gap-2 max-w-xs"
-              >
-                <UserAvatar src={partner.avatar} name={partner.name} size="xs" />
-                <div className="rounded-2xl rounded-tl-none bg-[#181818]/90 border border-white/10 px-3.5 py-2 flex items-center gap-1.5 shadow-md">
-                  <span className="w-1.5 h-1.5 bg-white/70 rounded-full animate-bounce [animation-delay:-0.3s]" />
-                  <span className="w-1.5 h-1.5 bg-white/70 rounded-full animate-bounce [animation-delay:-0.15s]" />
-                  <span className="w-1.5 h-1.5 bg-white/70 rounded-full animate-bounce" />
-                  <span className="text-[11px] font-mono text-[#888888] ml-1.5 italic">typing...</span>
-                </div>
-              </motion.div>
             )}
 
             <div ref={messagesEndRef} />
