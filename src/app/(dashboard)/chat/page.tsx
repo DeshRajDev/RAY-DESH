@@ -92,6 +92,13 @@ export default function ChatPage() {
   const [replyMessage, setReplyMessage] = useState<Message | null>(null);
   const [editingMessage, setEditingMessage] = useState<Message | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchResults, setSearchResults] = useState<Message[]>([]);
+  const [searchTotal, setSearchTotal] = useState(0);
+  const [isSearching, setIsSearching] = useState(false);
+  const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
+  const [hasMoreOlder, setHasMoreOlder] = useState(true);
+  const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [activeAttachment, setActiveAttachment] = useState<MessageAttachment | null>(null);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
@@ -116,6 +123,9 @@ export default function ChatPage() {
   const [customWallpaperUrl, setCustomWallpaperUrl] = useState('');
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesScrollRef = useRef<HTMLDivElement>(null);
+  const skipNextBottomScrollRef = useRef(false);
+  const lastBottomMsgIdRef = useRef<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const wallpaperInputRef = useRef<HTMLInputElement>(null);
@@ -213,11 +223,7 @@ export default function ChatPage() {
   }, [user, couple]);
 
   const pinnedMessages = useMemo(() => messages.filter(m => m.isPinned), [messages]);
-  const filteredMessages = useMemo(() => {
-    return searchQuery.trim()
-      ? messages.filter(m => m.content.toLowerCase().includes(searchQuery.toLowerCase()))
-      : messages;
-  }, [messages, searchQuery]);
+  const filteredMessages = messages;
 
   const firstUnreadMsgId = useMemo(() => {
     if (unreadChatCount <= 0) return null;
@@ -231,8 +237,75 @@ export default function ChatPage() {
   }, [messages]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, isPartnerTyping]);
+    const lastId = messages.length > 0 ? messages[messages.length - 1].id : null;
+    if (skipNextBottomScrollRef.current) {
+      skipNextBottomScrollRef.current = false;
+      lastBottomMsgIdRef.current = lastId;
+      return;
+    }
+    if (lastId && lastId !== lastBottomMsgIdRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+    lastBottomMsgIdRef.current = lastId;
+  }, [messages]);
+
+  // Debounced full-history search across MongoDB
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!q) {
+      setSearchResults([]);
+      setSearchTotal(0);
+      setIsSearching(false);
+      return;
+    }
+
+    setIsSearching(true);
+    const timer = setTimeout(async () => {
+      const { results, total } = await chatService.searchMessages(q, 50);
+      setSearchResults(results);
+      setSearchTotal(total);
+      setIsSearching(false);
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const handleLoadOlder = useCallback(async () => {
+    if (isLoadingOlder || !hasMoreOlder) return;
+    const container = messagesScrollRef.current;
+    const prevScrollHeight = container?.scrollHeight || 0;
+    const prevScrollTop = container?.scrollTop || 0;
+
+    setIsLoadingOlder(true);
+    skipNextBottomScrollRef.current = true;
+    try {
+      const { hasMore, added } = await chatService.loadOlderMessages(50);
+      setHasMoreOlder(hasMore);
+      if (added > 0 && container) {
+        requestAnimationFrame(() => {
+          const newScrollHeight = container.scrollHeight;
+          container.scrollTop = prevScrollTop + (newScrollHeight - prevScrollHeight);
+        });
+      }
+    } finally {
+      setIsLoadingOlder(false);
+    }
+  }, [isLoadingOlder, hasMoreOlder]);
+
+  const handleJumpToSearchResult = useCallback(async (target: Message) => {
+    skipNextBottomScrollRef.current = true;
+    setIsSearchOpen(false);
+    await chatService.jumpToMessageDate(target.createdAt, 50);
+    setHasMoreOlder(true);
+    setHighlightedMsgId(target.id);
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`chat-msg-${target.id}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    setTimeout(() => {
+      setHighlightedMsgId(prev => (prev === target.id ? null : prev));
+    }, 2600);
+  }, []);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
@@ -707,16 +780,19 @@ export default function ChatPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="relative hidden sm:block">
-              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#666666]" />
-              <input
-                type="text"
-                placeholder="Search messages..."
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                className="h-8 w-44 rounded-full bg-[#141414] pl-8 pr-3 text-xs text-white placeholder-[#555555] border border-white/5 focus:outline-none focus:border-white/20"
-              />
-            </div>
+            <button
+              type="button"
+              onClick={() => setIsSearchOpen(prev => !prev)}
+              aria-label="Search messages"
+              title="Search chat history"
+              className={`flex h-9 w-9 items-center justify-center rounded-full border transition-colors ${
+                isSearchOpen || searchQuery.trim()
+                  ? 'bg-white text-black border-white'
+                  : 'bg-[#141414] border-white/10 text-[#AAAAAA] hover:text-white'
+              }`}
+            >
+              <Search className="h-4 w-4" />
+            </button>
 
             {/* Chat Wallpaper Button */}
             <button
@@ -748,6 +824,85 @@ export default function ChatPage() {
             </button>
           </div>
         </div>
+
+        {/* WhatsApp / Instagram-style Full-History Search Drawer */}
+        {isSearchOpen && (
+          <div className="border-b border-white/10 bg-[#0B0B0B]/95 backdrop-blur-md px-3 sm:px-6 py-3 space-y-2.5 z-20">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#777777]" />
+                <input
+                  type="text"
+                  autoFocus
+                  placeholder="Search words across all messages..."
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  className="w-full h-9 rounded-full bg-[#161616] pl-9 pr-8 text-xs text-white placeholder-[#666666] border border-white/10 focus:outline-none focus:border-white/30"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear search"
+                    className="absolute right-2.5 top-2 text-[#777777] hover:text-white"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSearchOpen(false);
+                  setSearchQuery('');
+                }}
+                className="text-xs font-mono text-[#888888] hover:text-white px-2"
+              >
+                Close
+              </button>
+            </div>
+
+            {searchQuery.trim() && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[10px] font-mono text-[#777777]">
+                  <span>
+                    {isSearching
+                      ? 'Searching chat history...'
+                      : `${searchTotal} ${searchTotal === 1 ? 'match' : 'matches'} found${searchTotal > searchResults.length ? ` (showing latest ${searchResults.length})` : ''}`}
+                  </span>
+                </div>
+
+                {searchResults.length > 0 && (
+                  <div className="max-h-56 overflow-y-auto space-y-1 pr-1">
+                    {searchResults.map(resMsg => {
+                      const fromMe = checkIsMe(resMsg);
+                      return (
+                        <button
+                          key={`search_${resMsg.id}`}
+                          type="button"
+                          onClick={() => void handleJumpToSearchResult(resMsg)}
+                          className="w-full text-left rounded-xl bg-[#141414] hover:bg-[#1C1C1C] border border-white/5 hover:border-white/20 px-3 py-2 transition-colors space-y-0.5"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-[#888888]">
+                            <span className="text-white font-medium">
+                              {fromMe ? user.name : partner.name}
+                            </span>
+                            <span>
+                              {formatDate(resMsg.createdAt, 'short')} · {formatTime(resMsg.createdAt)}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#CCCCCC] line-clamp-2 break-words">
+                            {resMsg.content}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Pinned Messages Bar */}
         {pinnedMessages.length > 0 && (
@@ -782,11 +937,35 @@ export default function ChatPage() {
           <div className="absolute inset-0 pointer-events-none bg-black/60" />
 
           {/* Messages Container */}
-          <div className="relative flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 z-10">
-            <div className="flex justify-center my-2">
+          <div
+            ref={messagesScrollRef}
+            onScroll={(e) => {
+              if (e.currentTarget.scrollTop < 100 && hasMoreOlder && !isLoadingOlder && !isLoading) {
+                void handleLoadOlder();
+              }
+            }}
+            className="relative flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 z-10"
+          >
+            <div className="flex flex-col items-center gap-2 my-2">
               <span className="rounded-full bg-black/70 backdrop-blur-md px-3.5 py-1 text-[10px] font-mono text-[#888888] border border-white/10 shadow-sm">
                 🔒 End-to-end private sanctuary between {user.name} &amp; {partner.name}
               </span>
+              {!isLoading && messages.length > 0 && (
+                hasMoreOlder ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleLoadOlder()}
+                    disabled={isLoadingOlder}
+                    className="rounded-full bg-white/5 hover:bg-white/10 border border-white/10 px-3.5 py-1 text-[10px] font-mono text-[#AAAAAA] hover:text-white transition-colors"
+                  >
+                    {isLoadingOlder ? 'Loading older messages...' : '↑ Load older messages'}
+                  </button>
+                ) : (
+                  <span className="text-[10px] font-mono text-[#666666]">
+                    Beginning of your conversation
+                  </span>
+                )
+              )}
             </div>
 
             {isLoading ? (
@@ -817,6 +996,7 @@ export default function ChatPage() {
 
                 return (
                   <React.Fragment key={msg.id}>
+                    <div id={`chat-msg-${msg.id}`} className={highlightedMsgId === msg.id ? 'rounded-2xl ring-2 ring-white/60 transition-all' : ''}>
                     {/* In-chat unread separator: displays only when genuine unread incoming messages exist */}
                     {msg.id === firstUnreadMsgId && (
                       <div className="flex items-center justify-center my-4 w-full py-1">
@@ -1044,6 +1224,7 @@ export default function ChatPage() {
                       </div>
                     </div>
                   </motion.div>
+                  </div>
                 </React.Fragment>
                 );
               })

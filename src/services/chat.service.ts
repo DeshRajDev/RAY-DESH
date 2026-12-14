@@ -736,6 +736,79 @@ class ChatService {
     return [...this.messages];
   }
 
+  public async loadOlderMessages(limit = 50): Promise<{ hasMore: boolean; added: number }> {
+    const oldest = this.messages[0];
+    if (!oldest?.createdAt) {
+      return { hasMore: false, added: 0 };
+    }
+
+    try {
+      const res = await ApiClient.get<ApiResponse<any[]>>('/chat/messages', {
+        params: {
+          limit,
+          before: oldest.createdAt,
+        },
+      });
+
+      if (res && res.success && Array.isArray(res.data)) {
+        const older = res.data.map((m) => this.normalizeMessage(m));
+        const existingIds = new Set(this.messages.map((m) => m.id));
+        const fresh = older.filter((m) => !existingIds.has(m.id));
+        if (fresh.length > 0) {
+          this.messages = [...fresh, ...this.messages].sort(
+            (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+          );
+          this.notifyListeners();
+        }
+        return {
+          hasMore: older.length >= limit,
+          added: fresh.length,
+        };
+      }
+    } catch (err) {
+      console.warn('[ChatService] Failed to load older messages:', err);
+    }
+    return { hasMore: false, added: 0 };
+  }
+
+  public async searchMessages(query: string, limit = 50): Promise<{ results: Message[]; total: number }> {
+    const q = query.trim();
+    if (!q) return { results: [], total: 0 };
+    try {
+      const res = await ApiClient.get<ApiResponse<{ results: any[]; total: number }>>('/chat/search', {
+        params: { q, limit },
+      });
+      if (res && res.success && res.data) {
+        return {
+          results: (res.data.results || []).map((m) => this.normalizeMessage(m)),
+          total: res.data.total || 0,
+        };
+      }
+    } catch (err) {
+      console.warn('[ChatService] Search failed:', err);
+    }
+    const lower = q.toLowerCase();
+    const local = this.messages.filter((m) => m.content.toLowerCase().includes(lower));
+    return { results: local, total: local.length };
+  }
+
+  public async jumpToMessageDate(targetCreatedAt: string, limit = 50): Promise<Message[]> {
+    try {
+      const res = await ApiClient.get<ApiResponse<any[]>>('/chat/messages', {
+        params: { around: targetCreatedAt, limit },
+      });
+      if (res && res.success && Array.isArray(res.data)) {
+        const windowMsgs = res.data.map((m) => this.normalizeMessage(m));
+        this.messages = windowMsgs;
+        this.notifyListeners();
+        return windowMsgs;
+      }
+    } catch (err) {
+      console.warn('[ChatService] Jump to date failed:', err);
+    }
+    return this.messages;
+  }
+
   // --- Message CRUD ---
   public async getMessages(): Promise<ApiResponse<Message[]>> {
     try {

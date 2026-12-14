@@ -1,5 +1,6 @@
 import { Server, Socket } from 'socket.io';
 import { Message } from '../models/Message';
+import { redisService } from '../services/redis.service';
 import { logger } from '../utils/logger';
 import mongoose from 'mongoose';
 
@@ -77,6 +78,10 @@ export function registerChatHandlers(io: Server, socket: Socket): void {
       });
 
       const messageJson = message.toJSON();
+
+      // Invalidate latest chat page cache for both partners
+      const userIds = redisService.getCoupleUserIds(couple, user.id);
+      void redisService.delMany(userIds.map((uid) => redisService.userKey(uid, 'chat', 'latest')));
 
       // Broadcast to partner in the couple room
       socket.to(roomName).emit('message:new', messageJson);

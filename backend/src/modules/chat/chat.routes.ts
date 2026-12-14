@@ -5,19 +5,71 @@ import { AuthenticatedRequest } from '../../types';
 import { Message } from '../../models/Message';
 import { getSocketIo } from '../../sockets';
 import { sendSuccess, sendError } from '../../utils/response';
+import { redisService } from '../../services/redis.service';
 import mongoose from 'mongoose';
 
 const router = Router();
 
-// GET messages with pagination
+function formatLeanMessages(messages: any[], partner1Str: string) {
+  return messages.map((m: any) => {
+    const senderId = m.senderId ? m.senderId.toString() : '';
+    const receiverId = m.receiverId ? m.receiverId.toString() : '';
+    const json: any = {
+      ...m,
+      id: m._id.toString(),
+      senderId,
+      receiverId,
+      _id: undefined,
+      __v: undefined,
+    };
+    if (!json.senderRole) {
+      json.senderRole = senderId === partner1Str || senderId === 'user_1' ? 'partner1' : 'partner2';
+    }
+    return json;
+  });
+}
+
+// GET messages with pagination (before cursor, around timestamp, or latest)
 router.get('/messages', authenticate, requireCouple, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const coupleId = req.couple!.id;
+    const coupleObjId = new mongoose.Types.ObjectId(coupleId);
     const limit = Math.min(Number(req.query.limit) || 50, 100);
     const before = req.query.before as string | undefined;
+    const around = req.query.around as string | undefined;
+    const partner1Str = (req.couple?.partner1Id || '').toString();
+
+    // Jump-to-date window (half before, half after target timestamp)
+    if (around) {
+      const targetDate = new Date(around);
+      if (!isNaN(targetDate.getTime())) {
+        const half = Math.floor(limit / 2);
+        const [older, newer] = await Promise.all([
+          Message.find({ coupleId: coupleObjId, createdAt: { $lte: targetDate } })
+            .sort({ createdAt: -1 })
+            .limit(half)
+            .lean(),
+          Message.find({ coupleId: coupleObjId, createdAt: { $gt: targetDate } })
+            .sort({ createdAt: 1 })
+            .limit(half)
+            .lean(),
+        ]);
+        const combined = [...older.reverse(), ...newer];
+        return sendSuccess(res, formatLeanMessages(combined, partner1Str));
+      }
+    }
+
+    // Latest page cache in Redis
+    if (!before && limit === 50) {
+      const cacheKey = redisService.userKey(req.user!.id, 'chat', 'latest');
+      const cached = await redisService.getJson<any[]>(cacheKey);
+      if (cached) {
+        return sendSuccess(res, cached);
+      }
+    }
 
     const query: Record<string, unknown> = {
-      coupleId: new mongoose.Types.ObjectId(coupleId),
+      coupleId: coupleObjId,
     };
 
     if (before) {
@@ -29,28 +81,48 @@ router.get('/messages', authenticate, requireCouple, async (req: AuthenticatedRe
       .limit(limit)
       .lean();
 
-    // Return in ascending chronological order for chat view with guaranteed senderRole
-    const partner1Str = (req.couple?.partner1Id || '').toString();
-    const formatted = messages.reverse().map((m: any) => {
-      const senderId = m.senderId ? m.senderId.toString() : '';
-      const receiverId = m.receiverId ? m.receiverId.toString() : '';
-      const json: any = {
-        ...m,
-        id: m._id.toString(),
-        senderId,
-        receiverId,
-        _id: undefined,
-        __v: undefined,
-      };
-      if (!json.senderRole) {
-        json.senderRole = (senderId === partner1Str || senderId === 'user_1') ? 'partner1' : 'partner2';
-      }
-      return json;
-    });
+    const formatted = formatLeanMessages(messages.reverse(), partner1Str);
+    if (!before && limit === 50) {
+      const cacheKey = redisService.userKey(req.user!.id, 'chat', 'latest');
+      void redisService.setJson(cacheKey, formatted, 30);
+    }
 
     return sendSuccess(res, formatted);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to fetch messages';
+    return sendError(res, msg, 500);
+  }
+});
+
+// GET search across full chat history by word/phrase
+router.get('/search', authenticate, requireCouple, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const rawQ = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    if (!rawQ) {
+      return sendSuccess(res, { results: [], total: 0 });
+    }
+
+    const limit = Math.min(Number(req.query.limit) || 50, 100);
+    const escaped = rawQ.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const coupleObjId = new mongoose.Types.ObjectId(req.couple!.id);
+    const partner1Str = (req.couple?.partner1Id || '').toString();
+
+    const query = {
+      coupleId: coupleObjId,
+      content: { $regex: escaped, $options: 'i' },
+    };
+
+    const [matches, total] = await Promise.all([
+      Message.find(query).sort({ createdAt: -1 }).limit(limit).lean(),
+      Message.countDocuments(query),
+    ]);
+
+    return sendSuccess(res, {
+      results: formatLeanMessages(matches, partner1Str),
+      total,
+    });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Failed to search messages';
     return sendError(res, msg, 500);
   }
 });
@@ -126,6 +198,9 @@ router.post('/messages', authenticate, requireCouple, async (req: AuthenticatedR
       url: '/chat',
       data: { messageId: messageJson.id, type: 'chat', unreadCount },
     }).catch((err: any) => console.warn('Push delivery warning:', err?.message));
+
+    const userIds = redisService.getCoupleUserIds(couple, req.user!.id);
+    void redisService.delMany(userIds.map((uid) => redisService.userKey(uid, 'chat', 'latest')));
 
     return sendSuccess(res, messageJson, 'Message sent', 201);
   } catch (err: unknown) {
