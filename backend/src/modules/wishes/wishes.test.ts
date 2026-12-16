@@ -14,9 +14,9 @@ import {
 } from './wishes.service';
 
 describe('Wishes module', () => {
-  it('uses the existing Rays-wish.png file in public/wishes', () => {
-    expect(WISH_IMAGE_URL).toBe('/wishes/Rays-wish.png');
-    const filePath = path.resolve(__dirname, '../../../../public/wishes/Rays-wish.png');
+  it('uses the existing Rays-wish.png file in public/Wishes', () => {
+    expect(WISH_IMAGE_URL).toBe('/Wishes/Rays-wish.png');
+    const filePath = path.resolve(__dirname, '../../../../public/Wishes/Rays-wish.png');
     expect(fs.existsSync(filePath)).toBe(true);
   });
 

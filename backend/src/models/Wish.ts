@@ -31,7 +31,7 @@ const wishSchema = new Schema<IWish>(
     scheduledAt: { type: Date, required: true, index: true },
     sequenceOrder: { type: Number, required: true, default: 1, min: 1 },
     content: { type: String, required: true },
-    imageUrl: { type: String, required: true, default: '/wishes/Rays-wish.png' },
+    imageUrl: { type: String, required: true, default: '/Wishes/Rays-wish.png' },
     idempotencyKey: { type: String, required: true },
     source: {
       type: String,

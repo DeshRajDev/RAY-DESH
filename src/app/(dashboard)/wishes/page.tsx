@@ -77,7 +77,7 @@ export default function WishesPage() {
         <div
           aria-hidden="true"
           className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-          style={{ backgroundImage: "url('/wishes/Rays-wish.png')" }}
+          style={{ backgroundImage: "url('/Wishes/Rays-wish.png')" }}
         />
 
         {/* Top Bar (Floating Pills) */}

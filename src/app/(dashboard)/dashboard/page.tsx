@@ -190,7 +190,7 @@ export default function DashboardPage() {
           <div
             aria-hidden="true"
             className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-65 transition-transform duration-500 group-hover:scale-[1.02]"
-            style={{ backgroundImage: "url('/wishes/Rays-wish.png')" }}
+            style={{ backgroundImage: "url('/Wishes/Rays-wish.png')" }}
           />
           <div
             aria-hidden="true"

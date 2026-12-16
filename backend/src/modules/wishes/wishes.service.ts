@@ -1,9 +1,15 @@
 import { Types } from 'mongoose';
 import { Couple } from '../../models/Couple';
+import { Message } from '../../models/Message';
+import { Notification } from '../../models/Notification';
 import { Wish, WishScheduleType, WishSource } from '../../models/Wish';
+import { sendPushToUser } from '../../services/push.service';
 import { redisService } from '../../services/redis.service';
+import { getSocketIo } from '../../sockets';
+import { logger } from '../../utils/logger';
 import { addDaysToYMD, getISTWallClock } from '../daily-thoughts/daily-thoughts.utils';
 import {
+  WISH_CHAT_START_DATE,
   WISH_DEC_SEED_END,
   WISH_DEC_SERIES_START,
   WISH_IMAGE_URL,
@@ -95,9 +101,102 @@ class WishesService {
       } else {
         skippedCount++;
       }
+
+      if (ymd >= WISH_CHAT_START_DATE) {
+        await this.ensureScheduledChatMessageForCouple(couple, ymd, scheduleType, scheduledAt);
+      }
     }
 
     return { createdCount, skippedCount };
+  }
+
+  /**
+   * Inserts the scheduled 11:11 AM / 11:11 PM IST wish into the `messages` collection
+   * from Desh (partner1) to Ray (partner2) starting from 2026-12-16 onward,
+   * and notifies Ray via in-app Notification, Socket.IO, and Web Push.
+   */
+  async ensureScheduledChatMessageForCouple(
+    couple: { _id: Types.ObjectId; partner1: Types.ObjectId; partner2: Types.ObjectId },
+    ymd: string,
+    scheduleType: WishScheduleType,
+    scheduledAt: Date
+  ): Promise<boolean> {
+    if (ymd < WISH_CHAT_START_DATE) return false;
+
+    const chatIdempotencyKey = `wish-chat-${ymd}-${scheduleType}`;
+    const existing = await Message.findOne({
+      coupleId: couple._id,
+      idempotencyKey: chatIdempotencyKey,
+    })
+      .select('_id')
+      .lean();
+
+    if (existing) return false;
+
+    const created = new Message({
+      coupleId: couple._id,
+      senderId: couple.partner1,
+      receiverId: couple.partner2,
+      senderRole: 'partner1',
+      content: WISH_MESSAGE_1,
+      type: 'text',
+      attachments: [],
+      reactions: [],
+      isPinned: false,
+      isFavorite: false,
+      isRead: false,
+      isDelivered: false,
+      status: 'sent',
+      isEdited: false,
+      idempotencyKey: chatIdempotencyKey,
+      createdAt: scheduledAt,
+      updatedAt: scheduledAt,
+    });
+    await created.save({ timestamps: false });
+
+    await redisService.delMany([
+      redisService.userKey(couple.partner1.toString(), 'chat', 'latest'),
+      redisService.userKey(couple.partner2.toString(), 'chat', 'latest'),
+    ]);
+
+    const serialized = created.toJSON();
+    const io = getSocketIo();
+    if (io) {
+      io.to(`couple:${couple._id.toString()}`).emit('chat:message', serialized);
+    }
+
+    const preview =
+      WISH_MESSAGE_1.length > 110 ? `${WISH_MESSAGE_1.slice(0, 107)}...` : WISH_MESSAGE_1;
+    const notifTitle = `Desh · ${getScheduledTimeLabel(scheduleType)} Wish 🧿`;
+
+    try {
+      await Notification.create({
+        coupleId: couple._id,
+        recipientId: couple.partner2,
+        type: 'wish_message',
+        title: notifTitle,
+        description: preview,
+        isRead: false,
+        linkUrl: '/chat',
+        actionText: 'Open Chat',
+      });
+
+      await sendPushToUser(couple.partner2.toString(), {
+        title: notifTitle,
+        body: preview,
+        url: '/chat',
+        data: {
+          type: 'wish_message',
+          scheduleType,
+          date: ymd,
+          messageId: serialized.id,
+        },
+      });
+    } catch (err) {
+      logger.error({ err, ymd, scheduleType }, 'Failed to send 11:11 chat wish notification to Ray');
+    }
+
+    return true;
   }
 
   /**

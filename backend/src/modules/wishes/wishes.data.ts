@@ -1,9 +1,10 @@
-export const WISH_IMAGE_URL = '/wishes/Rays-wish.png';
+export const WISH_IMAGE_URL = '/Wishes/Rays-wish.png';
 
 export const WISH_OCT_DEC_START = '2026-10-10';
 export const WISH_OCT_DEC_END = '2026-12-12';
 export const WISH_DEC_SERIES_START = '2026-12-13';
 export const WISH_DEC_SEED_END = '2026-12-16';
+export const WISH_CHAT_START_DATE = '2026-12-16';
 
 /**
  * Primary daily wish message (13 December 2026 onward, morning & night).
