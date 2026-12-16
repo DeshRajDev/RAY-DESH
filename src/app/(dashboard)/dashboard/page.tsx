@@ -181,7 +181,37 @@ export default function DashboardPage() {
       ) : (
         <>
       {/* 1. HERO SECTION & LIVE RELATIONSHIP TIMER */}
-      <div className="relative">
+      <div className="relative space-y-4">
+        {/* Prominent 11:11 Wishes Link above main home content */}
+        <Link
+          href="/wishes"
+          className="group relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl border border-white/20 bg-black px-5 py-4 text-white shadow-lg transition-all hover:border-white/40"
+        >
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-65 transition-transform duration-500 group-hover:scale-[1.02]"
+            style={{ backgroundImage: "url('/wishes/Rays-wish.png')" }}
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/55 to-black/70"
+          />
+          <div className="relative z-10 flex items-center gap-3 min-w-0">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/25 bg-black/50 backdrop-blur-sm text-base">
+              🧿
+            </span>
+            <div className="min-w-0 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+              <p className="text-sm sm:text-base font-medium tracking-tight text-white truncate">
+                11:11 Wishes 🧿
+              </p>
+              <p className="text-[11px] font-mono text-white/80 truncate">
+                Daily 11:11 AM &amp; 11:11 PM IST wishes from Desh to Ray
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="relative z-10 h-4 w-4 shrink-0 text-white/80 transition-transform group-hover:translate-x-1 group-hover:text-white" />
+        </Link>
+
         {/* Floating Cloud Reminder Popup above Good Afternoon card */}
         <DailyThoughtCloudCard />
 
@@ -191,14 +221,7 @@ export default function DashboardPage() {
 
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-white/10">
             <div>
-              <div className="flex items-center gap-2 text-xs font-mono text-[#AAAAAA] uppercase tracking-widest mb-1.5">
-                <span>Private Digital Home</span>
-                <span>•</span>
-                <span className="flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  Both Connected
-                </span>
-              </div>
+
               <h1 className="font-serif text-3xl sm:text-4xl text-white font-light tracking-tight">
                 {timeGreeting.greeting}, {user.name} {timeGreeting.emoji}
               </h1>

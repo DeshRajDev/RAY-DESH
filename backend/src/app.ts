@@ -35,6 +35,7 @@ import { notificationRoutes } from './modules/notifications/notifications.routes
 import { searchRoutes } from './modules/search/search.routes';
 import { reelsRoutes } from './modules/reels/reels.routes';
 import { dailyThoughtsRoutes } from './modules/daily-thoughts/daily-thoughts.routes';
+import { wishRoutes } from './modules/wishes/wishes.routes';
 
 export function createApp(): Express {
   const app = express();
@@ -101,6 +102,7 @@ export function createApp(): Express {
   apiV1.use('/search', searchRoutes);
   apiV1.use('/reels', reelsRoutes);
   apiV1.use('/daily-thoughts', dailyThoughtsRoutes);
+  apiV1.use('/wishes', wishRoutes);
 
   app.use('/api/v1', apiV1);
 

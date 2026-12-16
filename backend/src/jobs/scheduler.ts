@@ -8,6 +8,8 @@ import { Couple } from '../models/Couple';
 import { logger } from '../utils/logger';
 import { daysUntil } from '../utils/date-calculator';
 import { dailyThoughtsService } from '../modules/daily-thoughts/daily-thoughts.service';
+import { wishesService } from '../modules/wishes/wishes.service';
+import { getISTWallClock } from '../modules/daily-thoughts/daily-thoughts.utils';
 
 export function startScheduledJobs(): void {
   // 1. Story Expiration Cleanup (Every hour)
@@ -107,6 +109,57 @@ export function startScheduledJobs(): void {
 
   // Startup recovery: ensures all 70 thoughts exist and any missed 9:00 AM IST unlock is caught up safely
   void runDailyThoughtsPublish('startup-recovery');
+
+  // 4. Daily 11:11 AM & 11:11 PM IST Wishes (Asia/Kolkata)
+  const runScheduledWish = async (scheduleType: 'morning' | 'night', sourceLabel: string) => {
+    try {
+      const nowIST = getISTWallClock(new Date());
+      const res = await wishesService.ensureScheduledWishForAllCouples(
+        nowIST.ymd,
+        scheduleType,
+        'scheduled-cron'
+      );
+      if (res.createdCount > 0) {
+        logger.info(
+          { source: sourceLabel, date: nowIST.ymd, scheduleType, ...res },
+          `🧿 Created ${res.createdCount} scheduled ${scheduleType} wish(es) for ${nowIST.ymd}.`
+        );
+      }
+    } catch (err) {
+      logger.error({ err, source: sourceLabel, scheduleType }, 'Error during scheduled wish job');
+    }
+  };
+
+  cron.schedule(
+    '11 11 * * *',
+    () => {
+      void runScheduledWish('morning', 'cron-1111am-ist');
+    },
+    { timezone: 'Asia/Kolkata' }
+  );
+
+  cron.schedule(
+    '11 23 * * *',
+    () => {
+      void runScheduledWish('night', 'cron-1111pm-ist');
+    },
+    { timezone: 'Asia/Kolkata' }
+  );
+
+  // Startup catch-up: ensures any missed 11:11 AM / 11:11 PM IST wish since 2026-12-13 is created idempotently
+  void wishesService
+    .catchUpMissedWishes(new Date())
+    .then((res) => {
+      if (res.createdCount > 0) {
+        logger.info(
+          { source: 'startup-recovery', ...res },
+          `🧿 Caught up ${res.createdCount} missed 11:11 wish(es).`
+        );
+      }
+    })
+    .catch((err) => {
+      logger.error({ err, source: 'startup-recovery' }, 'Error during wishes startup catch-up');
+    });
 
   logger.info('⏰ Background cron schedulers initialized.');
 }

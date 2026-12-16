@@ -13,6 +13,7 @@
     "backend:seed": "npm --prefix backend run seed",
     "backend:seed:chat": "npm --prefix backend run seed:chat",
     "backend:seed:daily-thoughts": "npm --prefix backend run seed:daily-thoughts",
+    "backend:seed:wishes": "npm --prefix backend run seed:wishes",
     "backend:test": "npm --prefix backend run test"
   },
   "dependencies": {

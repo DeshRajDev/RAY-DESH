@@ -12,6 +12,7 @@
     "seed": "ts-node --transpile-only src/seed.ts",
     "seed:chat": "ts-node --transpile-only src/scripts/seed-chat-messages.ts",
     "seed:daily-thoughts": "ts-node --transpile-only src/scripts/seed-daily-thoughts.ts",
+    "seed:wishes": "ts-node --transpile-only src/scripts/seed-wishes.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
