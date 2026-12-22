@@ -299,6 +299,7 @@ class NotificationService {
     subscribersTargeted: number;
     pushSent: number;
     pushFailed: number;
+    errors?: Array<{ id: string; statusCode?: number; message: string }>;
     inAppCreated: number;
   }> {
     const res = await ApiClient.post<{
@@ -307,6 +308,7 @@ class NotificationService {
         subscribersTargeted: number;
         pushSent: number;
         pushFailed: number;
+        errors?: Array<{ id: string; statusCode?: number; message: string }>;
         inAppCreated: number;
       };
     }>('/notifications/broadcast', payload);
@@ -315,6 +317,7 @@ class NotificationService {
         subscribersTargeted: 0,
         pushSent: 0,
         pushFailed: 0,
+        errors: [],
         inAppCreated: 0,
       }
     );

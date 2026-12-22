@@ -187,6 +187,10 @@ router.post(
         subscriptionIds?: string[];
       };
 
+      if (!isPushConfigured()) {
+        return sendError(res, 'Web Push VAPID keys are not configured on this server.', 503);
+      }
+
       const targetUrl = url && url.startsWith('/') ? url : '/dashboard';
       const cleanImage = imageUrl && imageUrl.length > 0 ? imageUrl : undefined;
 
@@ -239,6 +243,7 @@ router.post(
         subscribersTargeted: pushResult.targeted,
         pushSent: pushResult.sent,
         pushFailed: pushResult.failed,
+        errors: pushResult.errors,
         inAppCreated,
       });
     } catch (err: unknown) {

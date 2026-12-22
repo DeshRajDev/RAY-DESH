@@ -9,7 +9,7 @@
  * 4. Only cache app shell, static assets, and offline fallback.
  */
 
-const CACHE_NAME = 'ray-sanctuary-shell-v4';
+const CACHE_NAME = 'ray-sanctuary-shell-v5';
 const OFFLINE_URL = '/offline';
 
 const PRECACHE_ASSETS = [
@@ -153,25 +153,27 @@ self.addEventListener('push', (event) => {
     }
   }
 
-  // 2. Check open windows to prevent duplicate notification if user is actively in chat
+  // 2. Check open windows to prevent duplicate notification only for active live chat messages
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      const isChatFocused = clientList.some(
-        (client) => client.visibilityState === 'visible' && client.focused && client.url.includes('/chat')
-      );
+      const notifType = data.data && data.data.type;
+      const isBroadcastOrWish = notifType === 'broadcast' || notifType === 'wish_message';
+      const isChatFocused =
+        !isBroadcastOrWish &&
+        clientList.some(
+          (client) => client.visibilityState === 'visible' && client.focused && client.url.includes('/chat')
+        );
 
       if (isChatFocused) {
-        // User is currently chatting; do not spam an OS banner
         return;
       }
 
       const messageId = data.data && data.data.messageId;
       const resolvedTag = data.tag || (messageId ? `msg-${messageId}` : `ray-notif-${Date.now()}`);
-      const options = {
+      const baseOptions = {
         body: data.body,
         icon: data.icon || '/icons/icon-192.png',
         badge: data.badge || '/icons/icon-192.png',
-        ...(data.image ? { image: data.image } : {}),
         data: {
           url: data.url || '/chat',
           ...data.data,
@@ -181,7 +183,11 @@ self.addEventListener('push', (event) => {
         renotify: true,
       };
 
-      return self.registration.showNotification(data.title || 'Ray', options);
+      const options = data.image ? { ...baseOptions, image: data.image } : baseOptions;
+
+      return self.registration
+        .showNotification(data.title || 'Ray', options)
+        .catch(() => self.registration.showNotification(data.title || 'Ray', baseOptions));
     })
   );
 });

@@ -174,13 +174,26 @@ export function BroadcastPushCard() {
         subscriptionIds: sendToAll ? undefined : selectedIds,
       });
 
-      setStatusMessage({
-        type: 'success',
-        text: `Pushed to ${res.pushSent}/${res.subscribersTargeted} device(s) • ${res.inAppCreated} in-app notification(s) created.`,
-      });
-      setTitle('');
-      setBody('');
-      setImageUrl('');
+      if (res.pushSent > 0) {
+        setStatusMessage({
+          type: 'success',
+          text: `Pushed to ${res.pushSent}/${res.subscribersTargeted} device(s) • ${res.inAppCreated} in-app notification(s) created.${
+            res.pushFailed > 0 ? ` (${res.pushFailed} failed)` : ''
+          }`,
+        });
+        setTitle('');
+        setBody('');
+        setImageUrl('');
+      } else {
+        const firstErr = res.errors && res.errors[0];
+        const reason = firstErr
+          ? `Reason: ${firstErr.statusCode ? `[${firstErr.statusCode}] ` : ''}${firstErr.message}`
+          : 'No active push subscription succeeded (check VAPID keys or re-sync notifications on device).';
+        setStatusMessage({
+          type: 'error',
+          text: `Push failed on all ${res.subscribersTargeted} targeted device(s). ${reason}`,
+        });
+      }
       void refreshStats();
     } catch (err: any) {
       setStatusMessage({ type: 'error', text: err?.message || 'Failed to push notification.' });
@@ -354,13 +367,7 @@ export function BroadcastPushCard() {
         </div>
       )}
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void sendPush(false);
-        }}
-        className="space-y-4"
-      >
+      <div className="space-y-4">
         <div>
           <label className="block text-xs font-mono uppercase tracking-wider text-[#888888] mb-1.5">
             Notification Title
@@ -473,11 +480,12 @@ export function BroadcastPushCard() {
           </p>
         )}
 
-        <div className="flex flex-wrap items-center justify-end gap-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-2.5">
           <button
-            type="submit"
+            type="button"
             disabled={isSending || isUploading}
-            className="clay-btn clay-btn-primary px-5 py-2.5 text-xs font-medium flex items-center gap-2 disabled:opacity-50"
+            onClick={() => void sendPush(false)}
+            className="clay-btn clay-btn-primary w-full sm:w-auto justify-center px-5 py-2.5 text-xs font-medium flex items-center gap-2 disabled:opacity-50"
           >
             <Send className="h-3.5 w-3.5" />
             <span>{isSending ? 'Pushing...' : `Send to Selected (${selectedIds.length})`}</span>
@@ -487,13 +495,13 @@ export function BroadcastPushCard() {
             type="button"
             disabled={isSending || isUploading}
             onClick={() => void sendPush(true)}
-            className="clay-btn clay-btn-secondary px-5 py-2.5 text-xs font-medium flex items-center gap-2 disabled:opacity-50"
+            className="clay-btn clay-btn-secondary w-full sm:w-auto justify-center px-5 py-2.5 text-xs font-medium flex items-center gap-2 disabled:opacity-50"
           >
             <Users className="h-3.5 w-3.5" />
             <span>Send to All Users</span>
           </button>
         </div>
-      </form>
+      </div>
     </div>
   );
 }

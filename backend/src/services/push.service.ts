@@ -58,12 +58,18 @@ export interface PushNotificationPayload {
   data?: Record<string, unknown>;
 }
 
+export interface PushDeliveryError {
+  id: string;
+  statusCode?: number;
+  message: string;
+}
+
 async function deliverToSubscriptions(
   subscriptions: any[],
   payload: PushNotificationPayload
-): Promise<{ targeted: number; sent: number; failed: number }> {
+): Promise<{ targeted: number; sent: number; failed: number; errors: PushDeliveryError[] }> {
   if (!initVapid() || !subscriptions || subscriptions.length === 0) {
-    return { targeted: subscriptions?.length || 0, sent: 0, failed: 0 };
+    return { targeted: subscriptions?.length || 0, sent: 0, failed: 0, errors: [] };
   }
 
   const bodyObj: Record<string, unknown> = {
@@ -90,6 +96,7 @@ async function deliverToSubscriptions(
 
   let sent = 0;
   let failed = 0;
+  const errors: PushDeliveryError[] = [];
 
   await Promise.all(
     subscriptions.map(async (sub: any) => {
@@ -106,17 +113,24 @@ async function deliverToSubscriptions(
         sent++;
       } catch (err: any) {
         failed++;
-        if (err.statusCode === 404 || err.statusCode === 410) {
+        const statusCode = typeof err?.statusCode === 'number' ? err.statusCode : undefined;
+        const message = err?.body || err?.message || 'Push delivery failed';
+        errors.push({
+          id: sub._id?.toString() || '',
+          statusCode,
+          message: String(message).slice(0, 160),
+        });
+        if (statusCode === 404 || statusCode === 410) {
           logger.info({ endpoint: sub.endpoint }, 'Push subscription expired, pruning from DB');
           await PushSubscription.deleteOne({ _id: sub._id });
         } else {
-          logger.warn({ err: err.message, endpoint: sub.endpoint }, 'Web push delivery failed');
+          logger.warn({ statusCode, err: message, endpoint: sub.endpoint }, 'Web push delivery failed');
         }
       }
     })
   );
 
-  return { targeted: subscriptions.length, sent, failed };
+  return { targeted: subscriptions.length, sent, failed, errors };
 }
 
 export async function sendPushToUser(
@@ -141,10 +155,10 @@ export async function sendPushBroadcast(
   payload: PushNotificationPayload,
   coupleId?: string | mongoose.Types.ObjectId,
   subscriptionIds?: string[]
-): Promise<{ targeted: number; sent: number; failed: number }> {
+): Promise<{ targeted: number; sent: number; failed: number; errors: PushDeliveryError[] }> {
   try {
     if (!initVapid()) {
-      return { targeted: 0, sent: 0, failed: 0 };
+      return { targeted: 0, sent: 0, failed: 0, errors: [{ id: '', message: 'VAPID keys not configured' }] };
     }
 
     const filter: Record<string, any> = coupleId
@@ -157,7 +171,7 @@ export async function sendPushBroadcast(
     return await deliverToSubscriptions(subscriptions, payload);
   } catch (err) {
     logger.error({ err }, 'Error in sendPushBroadcast');
-    return { targeted: 0, sent: 0, failed: 0 };
+    return { targeted: 0, sent: 0, failed: 0, errors: [] };
   }
 }
 
