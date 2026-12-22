@@ -166,10 +166,11 @@ const broadcastSchema = z.object({
     body: z.string().trim().min(1, 'Content is required').max(1000),
     imageUrl: z.string().trim().optional(),
     url: z.string().trim().optional(),
+    subscriptionIds: z.array(z.string().trim()).optional(),
   }),
 });
 
-// POST /api/v1/notifications/broadcast — Desh-only manual push + in-app notification to all installed/enabled Ray users
+// POST /api/v1/notifications/broadcast — Desh-only manual push + in-app notification to selected/all installed/enabled Ray users
 router.post(
   '/broadcast',
   authenticate,
@@ -178,28 +179,33 @@ router.post(
   validate(broadcastSchema),
   async (req: AuthenticatedRequest, res: Response) => {
     try {
-      const { title, body, imageUrl, url } = req.body as {
+      const { title, body, imageUrl, url, subscriptionIds } = req.body as {
         title: string;
         body: string;
         imageUrl?: string;
         url?: string;
+        subscriptionIds?: string[];
       };
 
       const targetUrl = url && url.startsWith('/') ? url : '/dashboard';
       const cleanImage = imageUrl && imageUrl.length > 0 ? imageUrl : undefined;
 
-      const pushResult = await sendPushBroadcast({
-        title,
-        body,
-        image: cleanImage,
-        url: targetUrl,
-        tag: `ray-broadcast-${Date.now()}`,
-        data: {
-          type: 'broadcast',
-          imageUrl: cleanImage,
-          sentBy: req.user!.id,
+      const pushResult = await sendPushBroadcast(
+        {
+          title,
+          body,
+          image: cleanImage,
+          url: targetUrl,
+          tag: `ray-broadcast-${Date.now()}`,
+          data: {
+            type: 'broadcast',
+            imageUrl: cleanImage,
+            sentBy: req.user!.id,
+          },
         },
-      });
+        undefined,
+        subscriptionIds
+      );
 
       let inAppCreated = 0;
       const couple = await Couple.findById(req.couple!.id).select('partner1 partner2').lean();
@@ -237,6 +243,53 @@ router.post(
       });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to broadcast notification';
+      return sendError(res, msg, 500);
+    }
+  }
+);
+
+// PATCH /api/v1/notifications/broadcast/subscriptions/:id — Desh-only rename a subscribed device
+router.patch(
+  '/broadcast/subscriptions/:id',
+  authenticate,
+  requireCouple,
+  requireDeshAdmin,
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const deviceName = typeof req.body?.deviceName === 'string' ? req.body.deviceName.trim().slice(0, 80) : '';
+      const { PushSubscription } = require('../../models/PushSubscription');
+      const updated = await PushSubscription.findByIdAndUpdate(
+        req.params.id,
+        { deviceName },
+        { new: true }
+      );
+      if (!updated) {
+        return sendError(res, 'Subscription device not found', 404);
+      }
+      return sendSuccess(res, { id: req.params.id, deviceName: updated.deviceName || '' });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to rename device subscription';
+      return sendError(res, msg, 500);
+    }
+  }
+);
+
+// DELETE /api/v1/notifications/broadcast/subscriptions/:id — Desh-only remove a subscribed device
+router.delete(
+  '/broadcast/subscriptions/:id',
+  authenticate,
+  requireCouple,
+  requireDeshAdmin,
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const { PushSubscription } = require('../../models/PushSubscription');
+      const deleted = await PushSubscription.findByIdAndDelete(req.params.id);
+      if (!deleted) {
+        return sendError(res, 'Subscription device not found', 404);
+      }
+      return sendSuccess(res, { deleted: true, id: req.params.id });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to remove device subscription';
       return sendError(res, msg, 500);
     }
   }

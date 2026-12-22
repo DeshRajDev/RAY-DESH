@@ -9,6 +9,7 @@ export interface IPushSubscription extends Document {
     auth: string;
   };
   userAgent?: string;
+  deviceName?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -23,6 +24,7 @@ const PushSubscriptionSchema = new Schema<IPushSubscription>(
       auth: { type: String, required: true },
     },
     userAgent: { type: String },
+    deviceName: { type: String, trim: true, maxlength: 80 },
   },
   {
     timestamps: true,

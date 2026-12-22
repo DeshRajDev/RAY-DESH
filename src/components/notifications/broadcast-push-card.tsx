@@ -1,10 +1,58 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ImagePlus, Megaphone, Send, Trash2, Users } from 'lucide-react';
+import { Check, ImagePlus, Megaphone, Pencil, Send, Smartphone, Trash2, Users, X } from 'lucide-react';
 import { useApp } from '@/stores/app-context';
 import { notificationService } from '@/services/notification.service';
 import { mediaService } from '@/services/media.service';
+
+interface SubscribedDevice {
+  id: string;
+  userId: string;
+  userName: string;
+  role: string;
+  userAgent: string;
+  deviceName?: string;
+  endpointHost: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+function getFriendlyDeviceName(dev: SubscribedDevice): string {
+  if (dev.deviceName && dev.deviceName.trim()) {
+    return dev.deviceName.trim();
+  }
+  const ua = dev.userAgent || '';
+  if (ua.includes('Pixel 10')) {
+    return 'Laptop Simulator (Pixel 10)';
+  }
+  if (ua.includes('Android')) {
+    const chromeMatch = ua.match(/Chrome\/([\d.]+)/);
+    const chromeVer = chromeMatch ? `Chrome ${chromeMatch[1].split('.')[0]}` : 'Android';
+    return `${dev.userName}'s Android (${chromeVer})`;
+  }
+  if (ua.includes('iPhone') || ua.includes('iPad')) {
+    return `${dev.userName}'s iPhone/iPad`;
+  }
+  if (ua.includes('Windows') || ua.includes('Macintosh')) {
+    return `${dev.userName}'s Laptop/PC`;
+  }
+  return `${dev.userName}'s Device`;
+}
+
+function formatIST(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  }).format(d);
+}
 
 export function BroadcastPushCard() {
   const { user } = useApp();
@@ -17,7 +65,16 @@ export function BroadcastPushCard() {
   const [isUploading, setIsUploading] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [stats, setStats] = useState<{ totalDevices: number; uniqueUsers: number; pushConfigured: boolean } | null>(null);
+  const [stats, setStats] = useState<{
+    totalDevices: number;
+    uniqueUsers: number;
+    pushConfigured: boolean;
+    devices: SubscribedDevice[];
+  } | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState('');
 
   const isDesh = user?.role === 'partner1';
 
@@ -25,6 +82,7 @@ export function BroadcastPushCard() {
     try {
       const res = await notificationService.getBroadcastStats();
       setStats(res);
+      setSelectedIds(res.devices.map((d) => d.id));
     } catch {
       // Ignore stats error
     }
@@ -40,6 +98,37 @@ export function BroadcastPushCard() {
   if (!isDesh) {
     return null;
   }
+
+  const toggleDevice = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleSaveRename = async (id: string) => {
+    try {
+      await notificationService.renameBroadcastSubscription(id, editingName.trim());
+      setEditingId(null);
+      setEditingName('');
+      await refreshStats();
+    } catch (err: any) {
+      setStatusMessage({ type: 'error', text: err?.message || 'Failed to rename device.' });
+    }
+  };
+
+  const handleRemoveDevice = async (id: string) => {
+    setRemovingId(id);
+    setStatusMessage(null);
+    try {
+      await notificationService.deleteBroadcastSubscription(id);
+      await refreshStats();
+      setStatusMessage({ type: 'success', text: 'Device removed from push notifications.' });
+    } catch (err: any) {
+      setStatusMessage({ type: 'error', text: err?.message || 'Failed to remove device.' });
+    } finally {
+      setRemovingId(null);
+    }
+  };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -64,10 +153,13 @@ export function BroadcastPushCard() {
     }
   };
 
-  const handleSendBroadcast = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const sendPush = async (sendToAll: boolean) => {
     if (!title.trim() || !body.trim()) {
       setStatusMessage({ type: 'error', text: 'Please enter both a title and notification content.' });
+      return;
+    }
+    if (!sendToAll && stats && stats.devices.length > 0 && selectedIds.length === 0) {
+      setStatusMessage({ type: 'error', text: 'Select at least one device, or tap "Send to All Users".' });
       return;
     }
 
@@ -79,6 +171,7 @@ export function BroadcastPushCard() {
         body: body.trim(),
         imageUrl: imageUrl.trim() || undefined,
         url: targetUrl,
+        subscriptionIds: sendToAll ? undefined : selectedIds,
       });
 
       setStatusMessage({
@@ -108,7 +201,7 @@ export function BroadcastPushCard() {
             <span>Push Notification Broadcast (Desh Only)</span>
           </h3>
           <p className="text-xs text-[#888888] font-light mt-0.5">
-            Send a custom web &amp; app push notification with optional image to everyone who installed Ray or enabled notifications.
+            Name devices, choose who receives it, or push to all installed Ray App users.
           </p>
         </div>
 
@@ -116,13 +209,158 @@ export function BroadcastPushCard() {
           <span className="inline-flex items-center gap-1.5 text-[11px] font-mono px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[#CCCCCC]">
             <Users className="h-3.5 w-3.5" />
             <span>
-              {stats.totalDevices} device{stats.totalDevices === 1 ? '' : 's'} ({stats.uniqueUsers} user{stats.uniqueUsers === 1 ? '' : 's'})
+              {selectedIds.length}/{stats.totalDevices} selected ({stats.uniqueUsers} user{stats.uniqueUsers === 1 ? '' : 's'})
             </span>
           </span>
         )}
       </div>
 
-      <form onSubmit={handleSendBroadcast} className="space-y-4">
+      {/* Subscribed Devices List */}
+      {stats && stats.devices.length > 0 && (
+        <div className="rounded-2xl border border-white/10 bg-black/40 p-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-[#AAAAAA]">
+              Subscribed Devices
+            </span>
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+              <button
+                type="button"
+                onClick={() => setSelectedIds(stats.devices.map((d) => d.id))}
+                className="text-white/80 hover:text-white underline"
+              >
+                All
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedIds(stats.devices.filter((d) => d.role === 'partner2').map((d) => d.id))
+                }
+                className="text-white/80 hover:text-white underline"
+              >
+                Only Ray
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedIds(stats.devices.filter((d) => d.role === 'partner1').map((d) => d.id))
+                }
+                className="text-white/80 hover:text-white underline"
+              >
+                Only Desh
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedIds([])}
+                className="text-white/60 hover:text-white underline"
+              >
+                None
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+            {stats.devices.map((dev) => {
+              const checked = selectedIds.includes(dev.id);
+              const friendlyName = getFriendlyDeviceName(dev);
+              const isEditing = editingId === dev.id;
+
+              return (
+                <div
+                  key={dev.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#141414] px-3 py-2.5"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${friendlyName}`}
+                      checked={checked}
+                      onChange={() => toggleDevice(dev.id)}
+                      className="h-4 w-4 rounded border-white/30 bg-black accent-white shrink-0 cursor-pointer"
+                    />
+                    <Smartphone className="h-4 w-4 text-[#AAAAAA] shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      {isEditing ? (
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={editingName}
+                            onChange={(e) => setEditingName(e.target.value)}
+                            placeholder="e.g. Ray's Redmi 12R"
+                            maxLength={80}
+                            className="w-full rounded-lg border border-white/25 bg-black px-2 py-1 text-xs text-white focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void handleSaveRename(dev.id)}
+                            title="Save name"
+                            className="p-1 rounded-md text-emerald-400 hover:bg-emerald-500/15"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingId(null);
+                              setEditingName('');
+                            }}
+                            title="Cancel"
+                            className="p-1 rounded-md text-[#888888] hover:bg-white/10"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="text-xs font-medium text-white truncate">
+                          {friendlyName}{' '}
+                          <span className="text-[#888888] font-mono">
+                            ({dev.userName} · {dev.role})
+                          </span>
+                        </p>
+                      )}
+                      <p className="text-[11px] font-mono text-[#999999] truncate">
+                        Added: {formatIST(dev.createdAt)} • Active: {formatIST(dev.updatedAt)} IST
+                      </p>
+                    </div>
+                  </div>
+
+                  {!isEditing && (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingId(dev.id);
+                          setEditingName(dev.deviceName || friendlyName);
+                        }}
+                        title="Rename device"
+                        className="p-1.5 rounded-lg text-[#AAAAAA] hover:text-white hover:bg-white/10 transition-colors"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={removingId === dev.id}
+                        onClick={() => void handleRemoveDevice(dev.id)}
+                        title="Remove this device"
+                        className="p-1.5 rounded-lg text-red-400 hover:bg-red-500/15 transition-colors disabled:opacity-40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void sendPush(false);
+        }}
+        className="space-y-4"
+      >
         <div>
           <label className="block text-xs font-mono uppercase tracking-wider text-[#888888] mb-1.5">
             Notification Title
@@ -235,14 +473,24 @@ export function BroadcastPushCard() {
           </p>
         )}
 
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-end gap-2.5">
           <button
             type="submit"
             disabled={isSending || isUploading}
             className="clay-btn clay-btn-primary px-5 py-2.5 text-xs font-medium flex items-center gap-2 disabled:opacity-50"
           >
             <Send className="h-3.5 w-3.5" />
-            <span>{isSending ? 'Pushing...' : 'Push Notification to All Users'}</span>
+            <span>{isSending ? 'Pushing...' : `Send to Selected (${selectedIds.length})`}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isSending || isUploading}
+            onClick={() => void sendPush(true)}
+            className="clay-btn clay-btn-secondary px-5 py-2.5 text-xs font-medium flex items-center gap-2 disabled:opacity-50"
+          >
+            <Users className="h-3.5 w-3.5" />
+            <span>Send to All Users</span>
           </button>
         </div>
       </form>

@@ -139,14 +139,20 @@ export async function sendPushToUser(
 
 export async function sendPushBroadcast(
   payload: PushNotificationPayload,
-  coupleId?: string | mongoose.Types.ObjectId
+  coupleId?: string | mongoose.Types.ObjectId,
+  subscriptionIds?: string[]
 ): Promise<{ targeted: number; sent: number; failed: number }> {
   try {
     if (!initVapid()) {
       return { targeted: 0, sent: 0, failed: 0 };
     }
 
-    const filter = coupleId ? { coupleId: new mongoose.Types.ObjectId(coupleId) } : {};
+    const filter: Record<string, any> = coupleId
+      ? { coupleId: new mongoose.Types.ObjectId(coupleId) }
+      : {};
+    if (Array.isArray(subscriptionIds) && subscriptionIds.length > 0) {
+      filter._id = { $in: subscriptionIds.map((id) => new mongoose.Types.ObjectId(id)) };
+    }
     const subscriptions = await PushSubscription.find(filter);
     return await deliverToSubscriptions(subscriptions, payload);
   } catch (err) {
@@ -158,9 +164,46 @@ export async function sendPushBroadcast(
 export async function getPushSubscriptionStats(coupleId?: string | mongoose.Types.ObjectId): Promise<{
   totalDevices: number;
   uniqueUsers: number;
+  devices: Array<{
+    id: string;
+    userId: string;
+    userName: string;
+    role: string;
+    userAgent: string;
+    deviceName?: string;
+    endpointHost: string;
+    createdAt: Date;
+    updatedAt: Date;
+  }>;
 }> {
   const filter = coupleId ? { coupleId: new mongoose.Types.ObjectId(coupleId) } : {};
-  const subs = await PushSubscription.find(filter).select('userId').lean();
-  const uniqueUsers = new Set(subs.map((s: any) => s.userId?.toString()).filter(Boolean)).size;
-  return { totalDevices: subs.length, uniqueUsers };
+  const subs = await PushSubscription.find(filter)
+    .populate('userId', 'name role')
+    .sort({ updatedAt: -1 })
+    .lean();
+  const uniqueUsers = new Set(
+    subs.map((s: any) => s.userId?._id?.toString() || s.userId?.toString()).filter(Boolean)
+  ).size;
+
+  const devices = subs.map((s: any) => {
+    let endpointHost = '';
+    try {
+      endpointHost = s.endpoint ? new URL(s.endpoint).host : '';
+    } catch {
+      endpointHost = '';
+    }
+    return {
+      id: s._id.toString(),
+      userId: s.userId?._id?.toString() || s.userId?.toString() || '',
+      userName: s.userId?.name || 'Unknown',
+      role: s.userId?.role || '',
+      userAgent: s.userAgent || '',
+      deviceName: s.deviceName || '',
+      endpointHost,
+      createdAt: s.createdAt,
+      updatedAt: s.updatedAt,
+    };
+  });
+
+  return { totalDevices: subs.length, uniqueUsers, devices };
 }

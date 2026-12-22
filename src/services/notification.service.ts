@@ -237,12 +237,56 @@ class NotificationService {
     totalDevices: number;
     uniqueUsers: number;
     pushConfigured: boolean;
+    devices: Array<{
+      id: string;
+      userId: string;
+      userName: string;
+      role: string;
+      userAgent: string;
+      deviceName?: string;
+      endpointHost: string;
+      createdAt: string;
+      updatedAt: string;
+    }>;
   }> {
     const res = await ApiClient.get<{
       success: boolean;
-      data: { totalDevices: number; uniqueUsers: number; pushConfigured: boolean };
+      data: {
+        totalDevices: number;
+        uniqueUsers: number;
+        pushConfigured: boolean;
+        devices: Array<{
+          id: string;
+          userId: string;
+          userName: string;
+          role: string;
+          userAgent: string;
+          deviceName?: string;
+          endpointHost: string;
+          createdAt: string;
+          updatedAt: string;
+        }>;
+      };
     }>('/notifications/broadcast/stats');
-    return res?.data || { totalDevices: 0, uniqueUsers: 0, pushConfigured: false };
+    return res?.data || { totalDevices: 0, uniqueUsers: 0, pushConfigured: false, devices: [] };
+  }
+
+  public async renameBroadcastSubscription(
+    id: string,
+    deviceName: string
+  ): Promise<{ id: string; deviceName: string }> {
+    const res = await ApiClient.patch<{
+      success: boolean;
+      data: { id: string; deviceName: string };
+    }>(`/notifications/broadcast/subscriptions/${id}`, { deviceName });
+    return res?.data || { id, deviceName };
+  }
+
+  public async deleteBroadcastSubscription(id: string): Promise<{ deleted: boolean }> {
+    const res = await ApiClient.delete<{ success: boolean; data: { deleted: boolean } }>(
+      `/notifications/broadcast/subscriptions/${id}`
+    );
+    return res?.data || { deleted: false };
   }
 
   public async sendBroadcastNotification(payload: {
@@ -250,6 +294,7 @@ class NotificationService {
     body: string;
     imageUrl?: string;
     url?: string;
+    subscriptionIds?: string[];
   }): Promise<{
     subscribersTargeted: number;
     pushSent: number;
