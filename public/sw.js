@@ -9,7 +9,7 @@
  * 4. Only cache app shell, static assets, and offline fallback.
  */
 
-const CACHE_NAME = 'ray-sanctuary-shell-v3';
+const CACHE_NAME = 'ray-sanctuary-shell-v4';
 const OFFLINE_URL = '/offline';
 
 const PRECACHE_ASSETS = [
@@ -166,16 +166,18 @@ self.addEventListener('push', (event) => {
       }
 
       const messageId = data.data && data.data.messageId;
+      const resolvedTag = data.tag || (messageId ? `msg-${messageId}` : `ray-notif-${Date.now()}`);
       const options = {
         body: data.body,
         icon: data.icon || '/icons/icon-192.png',
         badge: data.badge || '/icons/icon-192.png',
+        ...(data.image ? { image: data.image } : {}),
         data: {
           url: data.url || '/chat',
           ...data.data,
         },
         vibrate: [100, 50, 100],
-        tag: messageId ? `msg-${messageId}` : 'ray-chat-notification',
+        tag: resolvedTag,
         renotify: true,
       };
 

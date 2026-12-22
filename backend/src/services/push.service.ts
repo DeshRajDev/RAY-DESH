@@ -52,8 +52,71 @@ export interface PushNotificationPayload {
   body: string;
   icon?: string;
   badge?: string;
+  image?: string;
+  tag?: string;
   url?: string;
   data?: Record<string, unknown>;
+}
+
+async function deliverToSubscriptions(
+  subscriptions: any[],
+  payload: PushNotificationPayload
+): Promise<{ targeted: number; sent: number; failed: number }> {
+  if (!initVapid() || !subscriptions || subscriptions.length === 0) {
+    return { targeted: subscriptions?.length || 0, sent: 0, failed: 0 };
+  }
+
+  const bodyObj: Record<string, unknown> = {
+    title: payload.title || 'Ray',
+    body: payload.body || 'You have a new update in your sanctuary.',
+    icon: payload.icon || '/icons/icon-192.png',
+    badge: payload.badge || '/icons/icon-192.png',
+    url: payload.url || '/chat',
+    data: payload.data || {},
+  };
+
+  if (payload.image) {
+    bodyObj.image = payload.image;
+  }
+  if (payload.tag) {
+    bodyObj.tag = payload.tag;
+  }
+
+  const stringifiedPayload = JSON.stringify(bodyObj);
+  const requestOptions = {
+    TTL: 86400,
+    urgency: 'high' as const,
+  };
+
+  let sent = 0;
+  let failed = 0;
+
+  await Promise.all(
+    subscriptions.map(async (sub: any) => {
+      const pushConfig = {
+        endpoint: sub.endpoint,
+        keys: {
+          p256dh: sub.keys.p256dh,
+          auth: sub.keys.auth,
+        },
+      };
+
+      try {
+        await webpush.sendNotification(pushConfig, stringifiedPayload, requestOptions);
+        sent++;
+      } catch (err: any) {
+        failed++;
+        if (err.statusCode === 404 || err.statusCode === 410) {
+          logger.info({ endpoint: sub.endpoint }, 'Push subscription expired, pruning from DB');
+          await PushSubscription.deleteOne({ _id: sub._id });
+        } else {
+          logger.warn({ err: err.message, endpoint: sub.endpoint }, 'Web push delivery failed');
+        }
+      }
+    })
+  );
+
+  return { targeted: subscriptions.length, sent, failed };
 }
 
 export async function sendPushToUser(
@@ -66,51 +129,38 @@ export async function sendPushToUser(
     }
 
     const subscriptions = await PushSubscription.find({ userId: new mongoose.Types.ObjectId(userId) });
-    if (!subscriptions || subscriptions.length === 0) {
-      return { sent: 0, failed: 0 };
-    }
-
-    const stringifiedPayload = JSON.stringify({
-      title: payload.title || 'Ray',
-      body: payload.body || 'You have a new update in your sanctuary.',
-      icon: payload.icon || '/icons/icon-192.png',
-      badge: payload.badge || '/icons/icon-192.png',
-      url: payload.url || '/chat',
-      data: payload.data || {},
-    });
-
-    let sent = 0;
-    let failed = 0;
-
-    await Promise.all(
-      subscriptions.map(async (sub: any) => {
-        const pushConfig = {
-          endpoint: sub.endpoint,
-          keys: {
-            p256dh: sub.keys.p256dh,
-            auth: sub.keys.auth,
-          },
-        };
-
-        try {
-          await webpush.sendNotification(pushConfig, stringifiedPayload);
-          sent++;
-        } catch (err: any) {
-          failed++;
-          // If subscription is expired or unsubscribed, delete it
-          if (err.statusCode === 404 || err.statusCode === 410) {
-            logger.info({ endpoint: sub.endpoint }, 'Push subscription expired, pruning from DB');
-            await PushSubscription.deleteOne({ _id: sub._id });
-          } else {
-            logger.warn({ err: err.message, endpoint: sub.endpoint }, 'Web push delivery failed');
-          }
-        }
-      })
-    );
-
-    return { sent, failed };
+    const res = await deliverToSubscriptions(subscriptions, payload);
+    return { sent: res.sent, failed: res.failed };
   } catch (err) {
     logger.error({ err }, 'Error in sendPushToUser');
     return { sent: 0, failed: 0 };
   }
+}
+
+export async function sendPushBroadcast(
+  payload: PushNotificationPayload,
+  coupleId?: string | mongoose.Types.ObjectId
+): Promise<{ targeted: number; sent: number; failed: number }> {
+  try {
+    if (!initVapid()) {
+      return { targeted: 0, sent: 0, failed: 0 };
+    }
+
+    const filter = coupleId ? { coupleId: new mongoose.Types.ObjectId(coupleId) } : {};
+    const subscriptions = await PushSubscription.find(filter);
+    return await deliverToSubscriptions(subscriptions, payload);
+  } catch (err) {
+    logger.error({ err }, 'Error in sendPushBroadcast');
+    return { targeted: 0, sent: 0, failed: 0 };
+  }
+}
+
+export async function getPushSubscriptionStats(coupleId?: string | mongoose.Types.ObjectId): Promise<{
+  totalDevices: number;
+  uniqueUsers: number;
+}> {
+  const filter = coupleId ? { coupleId: new mongoose.Types.ObjectId(coupleId) } : {};
+  const subs = await PushSubscription.find(filter).select('userId').lean();
+  const uniqueUsers = new Set(subs.map((s: any) => s.userId?.toString()).filter(Boolean)).size;
+  return { totalDevices: subs.length, uniqueUsers };
 }

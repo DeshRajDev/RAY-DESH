@@ -43,6 +43,7 @@ const envSchema = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'DAILY_THOUGHTS_START_DATE must be YYYY-MM-DD')
     .default('2026-09-28'),
+  CRON_SECRET: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

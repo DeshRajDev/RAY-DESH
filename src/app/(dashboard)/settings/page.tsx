@@ -6,6 +6,7 @@ import { useApp } from '@/stores/app-context';
 import { userService } from '@/services/user.service';
 import { notificationService } from '@/services/notification.service';
 import { updateAppBadge } from '@/lib/badge';
+import { BroadcastPushCard } from '@/components/notifications/broadcast-push-card';
 
 export default function SettingsPage() {
   const { couple, theme, setTheme, triggerHeartEffect } = useApp();
@@ -233,6 +234,9 @@ export default function SettingsPage() {
             </p>
           )}
         </div>
+
+        {/* Desh-Only Manual Broadcast Push Notification Section */}
+        <BroadcastPushCard />
 
         {/* 5. Sanctuary Data & Cache Management */}
         <div className="clay-card p-6 rounded-3xl border border-white/10 bg-[#0F0F0F] space-y-4">

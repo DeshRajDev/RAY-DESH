@@ -233,6 +233,48 @@ class NotificationService {
     return res?.data || { sent: 0, failed: 0 };
   }
 
+  public async getBroadcastStats(): Promise<{
+    totalDevices: number;
+    uniqueUsers: number;
+    pushConfigured: boolean;
+  }> {
+    const res = await ApiClient.get<{
+      success: boolean;
+      data: { totalDevices: number; uniqueUsers: number; pushConfigured: boolean };
+    }>('/notifications/broadcast/stats');
+    return res?.data || { totalDevices: 0, uniqueUsers: 0, pushConfigured: false };
+  }
+
+  public async sendBroadcastNotification(payload: {
+    title: string;
+    body: string;
+    imageUrl?: string;
+    url?: string;
+  }): Promise<{
+    subscribersTargeted: number;
+    pushSent: number;
+    pushFailed: number;
+    inAppCreated: number;
+  }> {
+    const res = await ApiClient.post<{
+      success: boolean;
+      data: {
+        subscribersTargeted: number;
+        pushSent: number;
+        pushFailed: number;
+        inAppCreated: number;
+      };
+    }>('/notifications/broadcast', payload);
+    return (
+      res?.data || {
+        subscribersTargeted: 0,
+        pushSent: 0,
+        pushFailed: 0,
+        inAppCreated: 0,
+      }
+    );
+  }
+
   public subscribe(listener: (notifications: NotificationItem[]) => void) {
     this.listeners.push(listener);
     return () => {

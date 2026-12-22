@@ -1,10 +1,18 @@
 import { Router, Response } from 'express';
+import { z } from 'zod';
 import { authenticate } from '../../middleware/authenticate';
-import { requireCouple } from '../../middleware/authorize';
+import { requireCouple, requireDeshAdmin } from '../../middleware/authorize';
+import { validate } from '../../middleware/validate';
 import { AuthenticatedRequest } from '../../types';
 import { Notification } from '../../models/Notification';
+import { Couple } from '../../models/Couple';
+import {
+  getPushSubscriptionStats,
+  isPushConfigured,
+  sendPushBroadcast,
+} from '../../services/push.service';
+import { getSocketIo } from '../../sockets';
 import { sendSuccess, sendError } from '../../utils/response';
-import mongoose from 'mongoose';
 
 const router = Router();
 
@@ -131,5 +139,107 @@ router.post('/test-push', authenticate, requireCouple, async (req: Authenticated
     return sendError(res, msg, 500);
   }
 });
+
+// GET /api/v1/notifications/broadcast/stats — Desh-only active subscriber count
+router.get(
+  '/broadcast/stats',
+  authenticate,
+  requireCouple,
+  requireDeshAdmin,
+  async (_req: AuthenticatedRequest, res: Response) => {
+    try {
+      const stats = await getPushSubscriptionStats();
+      return sendSuccess(res, {
+        ...stats,
+        pushConfigured: isPushConfigured(),
+      });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to load push stats';
+      return sendError(res, msg, 500);
+    }
+  }
+);
+
+const broadcastSchema = z.object({
+  body: z.object({
+    title: z.string().trim().min(1, 'Title is required').max(120),
+    body: z.string().trim().min(1, 'Content is required').max(1000),
+    imageUrl: z.string().trim().optional(),
+    url: z.string().trim().optional(),
+  }),
+});
+
+// POST /api/v1/notifications/broadcast — Desh-only manual push + in-app notification to all installed/enabled Ray users
+router.post(
+  '/broadcast',
+  authenticate,
+  requireCouple,
+  requireDeshAdmin,
+  validate(broadcastSchema),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const { title, body, imageUrl, url } = req.body as {
+        title: string;
+        body: string;
+        imageUrl?: string;
+        url?: string;
+      };
+
+      const targetUrl = url && url.startsWith('/') ? url : '/dashboard';
+      const cleanImage = imageUrl && imageUrl.length > 0 ? imageUrl : undefined;
+
+      const pushResult = await sendPushBroadcast({
+        title,
+        body,
+        image: cleanImage,
+        url: targetUrl,
+        tag: `ray-broadcast-${Date.now()}`,
+        data: {
+          type: 'broadcast',
+          imageUrl: cleanImage,
+          sentBy: req.user!.id,
+        },
+      });
+
+      let inAppCreated = 0;
+      const couple = await Couple.findById(req.couple!.id).select('partner1 partner2').lean();
+      if (couple) {
+        const recipients = Array.from(
+          new Set([couple.partner1?.toString(), couple.partner2?.toString()].filter(Boolean) as string[])
+        );
+        const io = getSocketIo();
+
+        for (const recipientId of recipients) {
+          const notif = await Notification.create({
+            coupleId: couple._id,
+            recipientId,
+            type: 'wish_message',
+            title,
+            description: body,
+            avatar: cleanImage,
+            isRead: false,
+            linkUrl: targetUrl,
+            actionText: 'View',
+          });
+          inAppCreated++;
+
+          if (io) {
+            io.to(`couple:${couple._id.toString()}`).emit('notification:new', notif.toJSON());
+          }
+        }
+      }
+
+      return sendSuccess(res, {
+        subscribersTargeted: pushResult.targeted,
+        pushSent: pushResult.sent,
+        pushFailed: pushResult.failed,
+        inAppCreated,
+      });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to broadcast notification';
+      return sendError(res, msg, 500);
+    }
+  }
+);
 
 export const notificationRoutes = router;

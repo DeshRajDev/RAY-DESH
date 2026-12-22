@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
+import { env } from '../../config/env';
 import { authenticate } from '../../middleware/authenticate';
 import { requireCouple } from '../../middleware/authorize';
 import { validate } from '../../middleware/validate';
@@ -40,9 +41,9 @@ router.get('/', authenticate, requireCouple, validate(listWishesSchema), async (
   }
 });
 
-// POST /api/v1/wishes/cron/trigger — Optional secret-protected trigger for external cron wakeups (e.g. Render/cron-job.org)
-router.post('/cron/trigger', async (req: Request, res: Response) => {
-  const configuredSecret = process.env.CRON_SECRET;
+// GET / POST /api/v1/wishes/cron/trigger — Secret-protected trigger for external cron wakeups (e.g. Render/cron-job.org)
+const handleCronTrigger = async (req: Request, res: Response) => {
+  const configuredSecret = env.CRON_SECRET || process.env.CRON_SECRET;
   const providedSecret = req.headers['x-cron-secret'] || req.query.secret;
 
   if (!configuredSecret || providedSecret !== configuredSecret) {
@@ -59,6 +60,9 @@ router.post('/cron/trigger', async (req: Request, res: Response) => {
     const msg = err instanceof Error ? err.message : 'Failed to trigger wishes cron';
     return sendError(res, msg, 500, 'WISHES_CRON_ERROR');
   }
-});
+};
+
+router.get('/cron/trigger', handleCronTrigger);
+router.post('/cron/trigger', handleCronTrigger);
 
 export const wishRoutes = router;
