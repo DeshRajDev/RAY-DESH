@@ -37,14 +37,45 @@ export default function ProfilePage() {
   const [songsCount, setSongsCount] = useState<number>(0);
   const [bucketDone, setBucketDone] = useState<number>(0);
   const [favoriteSongs, setFavoriteSongs] = useState<Song[]>([]);
+  const [allSongs, setAllSongs] = useState<Song[]>([]);
+  const [isSongPickerOpen, setIsSongPickerOpen] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     memoryService.getMemories().then(res => setMemoriesCount(res.data?.length ?? 0));
-    musicService.getSongs().then(res => setSongsCount(res.data?.length ?? 0));
+    musicService.getSongs().then(res => {
+      const list = res.data ?? [];
+      setSongsCount(list.length);
+      setAllSongs(list);
+    });
     musicService.getFavoriteSongs().then(res => setFavoriteSongs(res.data ?? []));
     bucketListService.getItems().then(res => setBucketDone(res.data?.filter(b => b.isCompleted).length ?? 0));
   }, []);
+
+  const handleSelectProfileSong = async (song: Song | null) => {
+    await updateUserProfile(user.id, {
+      profileSong: song
+        ? {
+            songId: song.id,
+            title: song.title,
+            artist: song.artist,
+            coverUrl: song.coverUrl,
+            audioUrl: song.audioUrl,
+            embedUrl: song.embedUrl,
+            provider: song.provider,
+            providerTrackId: song.providerTrackId,
+            shareUrl: song.shareUrl,
+          }
+        : null,
+    });
+    setIsSongPickerOpen(false);
+    if (song) triggerHeartEffect();
+  };
+
+  const handleToggleProfileSongVisibility = async () => {
+    const next = user.profileSongVisibility === 'private' ? 'partner' : 'private';
+    await updateUserProfile(user.id, { profileSongVisibility: next });
+  };
 
   const handleUnfavoriteSong = async (song: Song) => {
     try {
@@ -303,6 +334,114 @@ export default function ProfilePage() {
           </div>
         </div>
 
+        {/* Profile Song (Instagram-style Favourite / Currently Playing Song) */}
+        {(currentViewUser.profileSong || activeProfileTab === 'me') && (
+          <div className="space-y-3 pt-4 border-t border-white/5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-serif text-lg text-white">Profile Song</h3>
+                <p className="text-xs text-[#777777]">
+                  {activeProfileTab === 'me'
+                    ? 'Pin a song from our Music library to your profile'
+                    : `${currentViewUser.name}'s pinned profile track`}
+                </p>
+              </div>
+              {activeProfileTab === 'me' && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleProfileSongVisibility()}
+                    className="px-3 py-1.5 rounded-full border border-white/10 bg-[#141414] text-[11px] font-mono text-[#CCCCCC] hover:text-white"
+                  >
+                    {user.profileSongVisibility === 'private' ? '🔒 Only Me' : '👀 Visible to Partner'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsSongPickerOpen(true)}
+                    className="clay-btn clay-btn-secondary px-3.5 py-1.5 text-xs"
+                  >
+                    {user.profileSong ? 'Change Song' : 'Pick Profile Song'}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {currentViewUser.profileSong ? (
+              <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#141414] border border-white/10">
+                <div className="flex items-center gap-3 min-w-0">
+                  {currentViewUser.profileSong.coverUrl && (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={currentViewUser.profileSong.coverUrl}
+                      alt={currentViewUser.profileSong.title}
+                      className="h-12 w-12 rounded-xl object-cover border border-white/10 shrink-0"
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-white truncate">
+                      {currentViewUser.profileSong.title}
+                    </p>
+                    <p className="text-xs text-[#999999] truncate">
+                      {currentViewUser.profileSong.artist}
+                      {currentViewUser.profileSong.provider
+                        ? ` • ${currentViewUser.profileSong.provider.replace('_', ' ')}`
+                        : ''}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {(currentViewUser.profileSong.audioUrl ||
+                    currentViewUser.profileSong.embedUrl ||
+                    currentViewUser.profileSong.providerTrackId) && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        playSong({
+                          id: currentViewUser.profileSong!.songId || 'profile_song',
+                          title: currentViewUser.profileSong!.title,
+                          artist: currentViewUser.profileSong!.artist,
+                          duration: 180,
+                          coverUrl:
+                            currentViewUser.profileSong!.coverUrl ||
+                            'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&auto=format&fit=crop&q=80',
+                          audioUrl: currentViewUser.profileSong!.audioUrl,
+                          embedUrl: currentViewUser.profileSong!.embedUrl,
+                          provider: currentViewUser.profileSong!.provider,
+                          providerTrackId: currentViewUser.profileSong!.providerTrackId,
+                          shareUrl: currentViewUser.profileSong!.shareUrl,
+                          addedById: currentViewUser.id,
+                          addedByName: currentViewUser.name,
+                          dateAdded: new Date().toISOString(),
+                          isFavorite: true,
+                          category: 'Our Songs',
+                        })
+                      }
+                      className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-black hover:scale-105 transition-transform"
+                      title="Play profile song"
+                    >
+                      <Play className="h-4 w-4 fill-current translate-x-0.5" />
+                    </button>
+                  )}
+                  {activeProfileTab === 'me' && (
+                    <button
+                      type="button"
+                      onClick={() => void handleSelectProfileSong(null)}
+                      className="text-xs font-mono text-[#888888] hover:text-red-400 px-2 py-1"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="p-4 rounded-2xl bg-[#141414] border border-white/5 text-xs text-[#777777]">
+                No profile song selected yet. Pick one from your Music library!
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Music Favorites Section */}
         <div className="space-y-4 pt-4 border-t border-white/5">
           <div className="flex items-center justify-between">
@@ -482,6 +621,53 @@ export default function ProfilePage() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* Profile Song Picker Modal */}
+      <Modal
+        isOpen={isSongPickerOpen}
+        onClose={() => setIsSongPickerOpen(false)}
+        title="Choose Profile Song"
+      >
+        <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+          {allSongs.length === 0 ? (
+            <p className="text-xs text-[#888888] text-center py-6">
+              No songs in your Music library yet. Add a song in Music first!
+            </p>
+          ) : (
+            allSongs.map((song) => {
+              const isSelected = user.profileSong?.songId === song.id;
+              return (
+                <button
+                  key={song.id}
+                  type="button"
+                  onClick={() => void handleSelectProfileSong(song)}
+                  className={`w-full flex items-center justify-between gap-3 p-3 rounded-2xl border text-left transition-all ${
+                    isSelected
+                      ? 'border-white/40 bg-white/10'
+                      : 'border-white/10 bg-[#141414] hover:border-white/25'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={song.coverUrl}
+                      alt={song.title}
+                      className="h-10 w-10 rounded-xl object-cover shrink-0 border border-white/10"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-white truncate">{song.title}</p>
+                      <p className="text-[11px] text-[#888888] truncate">{song.artist}</p>
+                    </div>
+                  </div>
+                  <span className="text-[11px] font-mono text-[#CCCCCC] shrink-0">
+                    {isSelected ? 'Selected' : 'Select'}
+                  </span>
+                </button>
+              );
+            })
+          )}
+        </div>
       </Modal>
     </div>
   );

@@ -5,6 +5,7 @@ import { AuthenticatedRequest } from '../../types';
 import { Song } from '../../models/Song';
 import { Favorite } from '../../models/Favorite';
 import { youtubeService } from './youtube.service';
+import { resolveMusicLink } from './music-link.service';
 import { sendSuccess, sendError } from '../../utils/response';
 import mongoose from 'mongoose';
 
@@ -213,6 +214,7 @@ router.post('/', authenticate, requireCouple, async (req: AuthenticatedRequest, 
       note,
       provider = 'custom',
       providerTrackId,
+      embedUrl,
       licenseUrl,
       shareUrl,
     } = req.body;
@@ -235,6 +237,7 @@ router.post('/', authenticate, requireCouple, async (req: AuthenticatedRequest, 
       playCount: 0,
       provider,
       providerTrackId,
+      embedUrl,
       licenseUrl,
       shareUrl,
     });
@@ -243,6 +246,87 @@ router.post('/', authenticate, requireCouple, async (req: AuthenticatedRequest, 
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to add song';
     return sendError(res, msg, 500);
+  }
+});
+
+// POST resolve music link (preview without saving)
+router.post('/resolve-link', authenticate, requireCouple, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { url } = req.body;
+    const resolved = await resolveMusicLink(url);
+
+    const existing = await Song.findOne({
+      coupleId: req.couple!.id,
+      $or: [
+        { provider: resolved.platform, providerTrackId: resolved.providerTrackId },
+        { shareUrl: resolved.shareUrl },
+      ],
+    })
+      .select('_id')
+      .lean();
+
+    return sendSuccess(res, {
+      ...resolved,
+      alreadyInLibrary: Boolean(existing),
+      existingSongId: existing ? existing._id.toString() : undefined,
+    });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Failed to resolve music link';
+    return sendError(res, msg, 400, 'MUSIC_LINK_RESOLVE_ERROR');
+  }
+});
+
+// POST add song directly from pasted link (with duplicate check)
+router.post('/from-link', authenticate, requireCouple, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { url, category = 'Our Songs', note, isFavorite = false } = req.body;
+    const resolved = await resolveMusicLink(url);
+
+    const existing = await Song.findOne({
+      coupleId: req.couple!.id,
+      $or: [
+        { provider: resolved.platform, providerTrackId: resolved.providerTrackId },
+        { shareUrl: resolved.shareUrl },
+      ],
+    });
+
+    if (existing) {
+      return sendError(res, 'This song is already in your Music library!', 409, 'DUPLICATE_SONG');
+    }
+
+    const song = await Song.create({
+      coupleId: new mongoose.Types.ObjectId(req.couple!.id),
+      title: resolved.title,
+      artist: resolved.artist,
+      album: resolved.album || '',
+      coverUrl: resolved.coverUrl,
+      audioUrl: resolved.audioUrl,
+      embedUrl: resolved.embedUrl,
+      duration: resolved.duration || 180,
+      spotifyUrl: resolved.platform === 'spotify' ? resolved.shareUrl : undefined,
+      addedById: new mongoose.Types.ObjectId(req.user!.id),
+      addedByName: req.user!.name || 'Sanctuary',
+      category: category || 'Our Songs',
+      note: typeof note === 'string' ? note.trim() : undefined,
+      isFavorite: Boolean(isFavorite),
+      playCount: 0,
+      provider: resolved.platform,
+      providerTrackId: resolved.providerTrackId,
+      shareUrl: resolved.shareUrl,
+    });
+
+    return sendSuccess(
+      res,
+      {
+        song: song.toJSON(),
+        resolved,
+      },
+      'Song added from link',
+      201
+    );
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Failed to add song from link';
+    return sendError(res, msg, 400, 'MUSIC_LINK_ADD_ERROR');
   }
 });
 

@@ -78,7 +78,7 @@ function parseApiError(err: unknown, fallbackMessage: string, fallbackCode: stri
 }
 
 export default function MusicPage() {
-  const { user, partner, currentSong, isPlaying, playSong, togglePlay, playNextSong, playPrevSong, triggerHeartEffect } = useApp();
+  const { user, partner, currentSong, isPlaying, playSong, togglePlay, playNextSong, playPrevSong, triggerHeartEffect, closePlayer } = useApp();
 
   // Navigation tabs: Sanctuary Playlist vs. YouTube Explorer
   const [activeTab, setActiveTab] = useState<'sanctuary' | 'youtube'>('sanctuary');
@@ -100,6 +100,27 @@ export default function MusicPage() {
   const [playerState, setPlayerState] = useState<PlayerState | null>(null);
   const [isPlayerCollapsed, setIsPlayerCollapsed] = useState(false);
   const [favoriteLoadingId, setFavoriteLoadingId] = useState<string | null>(null);
+
+  // Link-based Music Addition state
+  const [linkUrl, setLinkUrl] = useState('');
+  const [isResolvingLink, setIsResolvingLink] = useState(false);
+  const [isAddingLink, setIsAddingLink] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const [linkPreview, setLinkPreview] = useState<{
+    platform: 'youtube' | 'youtube_music' | 'spotify' | 'soundcloud' | 'jamendo';
+    providerTrackId: string;
+    title: string;
+    artist: string;
+    coverUrl: string;
+    duration: number;
+    embedUrl?: string;
+    audioUrl?: string;
+    shareUrl: string;
+    playableInApp: boolean;
+    playbackType: 'youtube' | 'audio' | 'embed' | 'unavailable';
+    playbackNote?: string;
+    alreadyInLibrary?: boolean;
+  } | null>(null);
 
   // Add Track Modal state
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -279,6 +300,57 @@ export default function MusicPage() {
     triggerHeartEffect();
   };
 
+  const handleResolveMusicLink = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const trimmed = linkUrl.trim();
+    if (!trimmed) {
+      setLinkError('Please paste a music link first.');
+      return;
+    }
+    setIsResolvingLink(true);
+    setLinkError(null);
+    setLinkPreview(null);
+    try {
+      const res = await musicService.resolveMusicLink(trimmed);
+      if (res.success && res.data) {
+        setLinkPreview(res.data);
+      } else {
+        setLinkError(res.message || 'Could not resolve this music link.');
+      }
+    } catch (err: any) {
+      setLinkError(err?.message || 'Unsupported or unavailable music link.');
+    } finally {
+      setIsResolvingLink(false);
+    }
+  };
+
+  const handleConfirmAddFromLink = async (andPlay = true) => {
+    if (!linkUrl.trim()) return;
+    setIsAddingLink(true);
+    setLinkError(null);
+    try {
+      const res = await musicService.addSongFromLink({
+        url: linkUrl.trim(),
+        category: 'Our Songs',
+      });
+      if (res.success && res.data?.song) {
+        if (andPlay) {
+          playSong(res.data.song);
+        }
+        setLinkUrl('');
+        setLinkPreview(null);
+        triggerHeartEffect();
+        await loadSanctuarySongs();
+      } else {
+        setLinkError(res.message || 'Failed to add song from link.');
+      }
+    } catch (err: any) {
+      setLinkError(err?.message || 'Failed to add song from link.');
+    } finally {
+      setIsAddingLink(false);
+    }
+  };
+
   const isTrackSavedInSanctuary = (videoId: string) => {
     return songs.some(s => s.providerTrackId === videoId || s.id === `youtube_${videoId}`);
   };
@@ -323,6 +395,90 @@ export default function MusicPage() {
         </div>
       </div>
 
+      {/* Paste Music Link Card (YouTube, YouTube Music, Spotify, SoundCloud, Jamendo) */}
+      <div className="rounded-3xl border border-white/10 bg-[#0C0C0C] p-4 sm:p-5 space-y-3 shadow-lg">
+        <form onSubmit={handleResolveMusicLink} className="flex flex-col sm:flex-row gap-2.5">
+          <input
+            type="url"
+            value={linkUrl}
+            onChange={(e) => {
+              setLinkUrl(e.target.value);
+              if (linkError) setLinkError(null);
+            }}
+            placeholder="Paste YouTube, YouTube Music, Spotify, SoundCloud, or Jamendo link..."
+            className="flex-1 rounded-2xl border border-white/10 bg-[#141414] px-4 py-2.5 text-xs sm:text-sm text-white placeholder-[#666666] focus:border-white/30 focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={isResolvingLink}
+            className="clay-btn clay-btn-secondary px-5 py-2.5 text-xs font-medium shrink-0 disabled:opacity-50"
+          >
+            {isResolvingLink ? 'Checking Link...' : 'Preview Link'}
+          </button>
+        </form>
+
+        {linkError && (
+          <p className="text-xs font-mono text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl px-3 py-2">
+            {linkError}
+          </p>
+        )}
+
+        {linkPreview && (
+          <div className="rounded-2xl border border-white/15 bg-[#141414] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={linkPreview.coverUrl}
+                alt={linkPreview.title}
+                className="h-12 w-12 rounded-xl object-cover shrink-0 border border-white/10"
+              />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-sm font-medium text-white truncate">{linkPreview.title}</span>
+                  <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-[#CCCCCC]">
+                    {linkPreview.platform.replace('_', ' ')}
+                  </span>
+                </div>
+                <p className="text-xs text-[#999999] truncate">
+                  {linkPreview.artist} • {formatDuration(linkPreview.duration)}
+                </p>
+                {linkPreview.playbackNote && (
+                  <p className="text-[11px] text-[#AAAAAA] mt-0.5">{linkPreview.playbackNote}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {linkPreview.alreadyInLibrary ? (
+                <span className="text-[11px] font-mono text-emerald-400 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
+                  Already in Library
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isAddingLink}
+                  onClick={() => void handleConfirmAddFromLink(true)}
+                  className="clay-btn clay-btn-primary px-4 py-2 text-xs font-medium disabled:opacity-50"
+                >
+                  {isAddingLink ? 'Saving...' : 'Add & Play'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setLinkPreview(null);
+                  setLinkUrl('');
+                }}
+                className="p-2 rounded-full text-[#888888] hover:text-white hover:bg-white/10"
+                title="Dismiss"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* =========================================================================
           PART 1: FULL-SIZE YOUTUBE-STYLE RESPONSIVE THEATER / CINEMA PLAYER
           ========================================================================= */}
@@ -343,6 +499,15 @@ export default function MusicPage() {
               >
                 <span>{isPlayerCollapsed ? 'Expand View' : 'Collapse'}</span>
                 {isPlayerCollapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={closePlayer}
+                className="flex items-center gap-1 text-[11px] font-mono text-[#888888] hover:text-red-400 px-2 py-1 rounded-lg hover:bg-red-500/10 transition-colors"
+                title="Stop & Close Player"
+              >
+                <X className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Stop</span>
               </button>
             </div>
           </div>
@@ -380,28 +545,56 @@ export default function MusicPage() {
                       <div className="flex items-center justify-between pb-2">
                         <span className="text-[11px] font-mono text-[#888888] uppercase tracking-wider flex items-center gap-1.5">
                           <Music className="h-3.5 w-3.5 text-white" />
-                          <span>{currentSong.provider === 'youtube' ? 'YouTube Audio-First Player' : 'Sanctuary Audio Player'}</span>
+                          <span>
+                            {currentSong.provider === 'youtube' || currentSong.provider === 'youtube_music'
+                              ? 'YouTube Audio-First Player'
+                              : currentSong.provider === 'spotify'
+                              ? 'Official Spotify Player'
+                              : currentSong.provider === 'soundcloud'
+                              ? 'Official SoundCloud Player'
+                              : 'Sanctuary Audio Player'}
+                          </span>
                         </span>
-                        {currentSong.provider === 'youtube' && (
+                        {(currentSong.provider === 'youtube' ||
+                          currentSong.provider === 'youtube_music' ||
+                          currentSong.provider === 'spotify' ||
+                          currentSong.provider === 'soundcloud') && (
                           <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 text-white/80 border border-white/15">
                             Official Embed
                           </span>
                         )}
                       </div>
 
-                      <div className="relative aspect-video w-full max-h-44 rounded-xl overflow-hidden bg-black border border-white/10">
-                        {currentSong.provider === 'youtube' ? (
-                          <div id="global-youtube-player-frame" className="w-full h-full" />
+                      <div
+                        className={`relative w-full rounded-xl overflow-hidden bg-black border border-white/10 ${
+                          musicService.getSongEmbedUrl(currentSong) &&
+                          !(currentSong.provider === 'youtube' || currentSong.provider === 'youtube_music')
+                            ? 'h-[152px]'
+                            : 'aspect-video max-h-44'
+                        }`}
+                      >
+                        {musicService.getSongEmbedUrl(currentSong) &&
+                        !(currentSong.provider === 'youtube' || currentSong.provider === 'youtube_music') ? (
+                          <iframe
+                            src={musicService.getSongEmbedUrl(currentSong)!}
+                            title={currentSong.title}
+                            className="w-full h-full border-0"
+                            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                            loading="lazy"
+                          />
                         ) : (
                           <div className="relative w-full h-full flex items-center justify-center bg-gradient-to-b from-[#181818] to-[#0A0A0A]">
                             <img
                               src={currentSong.coverUrl}
                               alt={currentSong.title}
-                              className="absolute inset-0 w-full h-full object-cover opacity-20 blur-xl"
+                              className="absolute inset-0 w-full h-full object-cover opacity-30 blur-lg"
                             />
-                            <div className="relative z-10 text-center p-3">
-                              <h4 className="font-serif text-sm text-white">{currentSong.title}</h4>
-                              <p className="text-[11px] text-[#888888]">{currentSong.artist}</p>
+                            <div className="relative z-10 text-center p-3 space-y-1">
+                              <h4 className="font-serif text-sm sm:text-base text-white">{currentSong.title}</h4>
+                              <p className="text-[11px] text-[#AAAAAA]">{currentSong.artist}</p>
+                              <p className="text-[10px] font-mono text-[#888888]">
+                                {isPlaying ? 'Playing across Ray • Audio continues as you browse' : 'Paused'}
+                              </p>
                             </div>
                           </div>
                         )}
@@ -420,14 +613,27 @@ export default function MusicPage() {
                         {playerState?.error && (
                           <div className="absolute inset-0 bg-black/85 flex flex-col items-center justify-center gap-2.5 p-4 text-center z-20">
                             <AlertCircle className="h-6 w-6 text-white/80" />
-                            <p className="text-xs text-[#CCCCCC] max-w-xs">This melody is resting or unavailable right now.</p>
-                            <button
-                              onClick={() => playSong(currentSong)}
-                              className="clay-btn clay-btn-secondary px-3.5 py-1 text-xs flex items-center gap-1.5"
-                            >
-                              <RefreshCw className="h-3 w-3" />
-                              <span>Try Again</span>
-                            </button>
+                            <p className="text-xs text-[#CCCCCC] max-w-xs">{playerState.error}</p>
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => playSong(currentSong)}
+                                className="clay-btn clay-btn-secondary px-3.5 py-1 text-xs flex items-center gap-1.5"
+                              >
+                                <RefreshCw className="h-3 w-3" />
+                                <span>Try Again</span>
+                              </button>
+                              {currentSong.shareUrl && (
+                                <a
+                                  href={currentSong.shareUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="clay-btn clay-btn-primary px-3.5 py-1 text-xs flex items-center gap-1.5"
+                                >
+                                  <ExternalLink className="h-3 w-3" />
+                                  <span>Open Source</span>
+                                </a>
+                              )}
+                            </div>
                           </div>
                         )}
                       </div>
@@ -435,26 +641,33 @@ export default function MusicPage() {
                   </div>
                 </div>
 
-                {/* Progress Seeking Bar */}
-                <div className="space-y-1.5 pt-1">
-                  <div
-                    onClick={handleSeek}
-                    className="group/seek relative h-3 flex items-center cursor-pointer select-none"
-                    title="Click or drag to seek"
-                  >
-                    <div className="w-full h-1.5 group-hover/seek:h-2.5 bg-white/10 rounded-full overflow-hidden transition-all duration-150">
-                      <div
-                        className="h-full bg-white transition-all duration-100 rounded-full"
-                        style={{ width: `${currentProgressPercent}%` }}
-                      />
+                {/* Progress Seeking Bar (for YouTube & direct audio; third-party embeds have built-in seek) */}
+                {musicService.getSongEmbedUrl(currentSong) &&
+                !(currentSong.provider === 'youtube' || currentSong.provider === 'youtube_music') ? (
+                  <p className="text-[11px] font-mono text-[#888888] pt-1">
+                    Tap Play inside the official {currentSong.provider === 'spotify' ? 'Spotify' : 'embedded'} player above to listen.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5 pt-1">
+                    <div
+                      onClick={handleSeek}
+                      className="group/seek relative h-3 flex items-center cursor-pointer select-none"
+                      title="Click or drag to seek"
+                    >
+                      <div className="w-full h-1.5 group-hover/seek:h-2.5 bg-white/10 rounded-full overflow-hidden transition-all duration-150">
+                        <div
+                          className="h-full bg-white transition-all duration-100 rounded-full"
+                          style={{ width: `${currentProgressPercent}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between text-[11px] font-mono text-[#777777]">
+                      <span>{formatDuration(playerState?.currentTime || 0)}</span>
+                      <span>{formatDuration(playerState?.duration || currentSong.duration || 180)}</span>
                     </div>
                   </div>
-
-                  <div className="flex items-center justify-between text-[11px] font-mono text-[#777777]">
-                    <span>{formatDuration(playerState?.currentTime || 0)}</span>
-                    <span>{formatDuration(playerState?.duration || currentSong.duration || 180)}</span>
-                  </div>
-                </div>
+                )}
 
                 {/* Title & Metadata Action Row */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 border-t border-white/5">

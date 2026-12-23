@@ -71,7 +71,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [couple, setCouple] = useState<Couple>(initialCouple);
   const [currentUser, setCurrentUser] = useState<User>(authService.getCurrentUser());
   const [partnerUser, setPartnerUser] = useState<User>(authService.getPartnerUser());
-  const [theme, setThemeState] = useState<'dark' | 'light'>('dark');
+  const [theme, setThemeState] = useState<'dark' | 'light'>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('ray_theme');
+      if (saved === 'light' || saved === 'dark') return saved;
+    }
+    return 'dark';
+  });
   const [activeMedia, setActiveMedia] = useState<AppContextType['activeMedia']>(null);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isNotificationDrawerOpen, setIsNotificationDrawerOpen] = useState(false);
@@ -154,7 +160,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [partnerUser]);
 
-  // Sync theme class to document element
+  // Sync theme class & persistence to document element
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
@@ -163,6 +169,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } else {
       root.classList.add('light');
       root.classList.remove('dark');
+    }
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('ray_theme', theme);
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) {
+        metaTheme.setAttribute('content', theme === 'light' ? '#eef0f4' : '#050505');
+      }
     }
   }, [theme]);
 

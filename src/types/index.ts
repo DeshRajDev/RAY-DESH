@@ -12,6 +12,18 @@ export interface User {
   bio: string;
   birthday: string; // ISO string
   favoriteSong?: string;
+  profileSong?: {
+    songId?: string;
+    title: string;
+    artist: string;
+    coverUrl?: string;
+    audioUrl?: string;
+    embedUrl?: string;
+    provider?: string;
+    providerTrackId?: string;
+    shareUrl?: string;
+  } | null;
+  profileSongVisibility?: 'partner' | 'private';
   favoritePlace?: string;
   favoriteQuote?: string;
   favoriteColor?: string;
@@ -96,6 +108,12 @@ export interface Story {
   backgroundColor?: string;
   songTitle?: string;
   songArtist?: string;
+  songId?: string;
+  songCoverUrl?: string;
+  songAudioUrl?: string;
+  songProvider?: string;
+  songProviderTrackId?: string;
+  songStartTime?: number;
   songDuration?: number;
   durationSeconds?: number;
   textOverlays?: StoryTextOverlay[];
@@ -142,7 +160,7 @@ export interface Memory {
   updatedAt?: string;
 }
 
-export type ReelPlatform = 'instagram' | 'facebook' | 'upload';
+export type ReelPlatform = 'instagram' | 'facebook' | 'youtube' | 'upload';
 
 export type ReelCategory = 'All' | 'romantic' | 'memories' | 'favorites' | 'recently_added' | string;
 
@@ -259,6 +277,8 @@ export interface Song {
   note?: string;
   provider?: string;
   providerTrackId?: string;
+  embedUrl?: string;
+  spotifyUrl?: string;
   licenseUrl?: string;
   shareUrl?: string;
 }

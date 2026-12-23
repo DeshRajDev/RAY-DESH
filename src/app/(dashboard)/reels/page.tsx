@@ -33,6 +33,7 @@ import {
 import { useApp } from '@/stores/app-context';
 import { Reel, MediaAsset } from '@/types';
 import { reelsService } from '@/services/reels.service';
+import { musicService } from '@/services/music.service';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { Modal, EmptyState } from '@/components/ui/modal';
 import { MediaPickerModal } from '@/components/media/MediaPickerModal';
@@ -84,6 +85,20 @@ export default function ReelsPage() {
   const [newIsFavorite, setNewIsFavorite] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isResolvingReel, setIsResolvingReel] = useState(false);
+  const [reelPreview, setReelPreview] = useState<{
+    platform: 'instagram' | 'facebook' | 'youtube';
+    shortcode?: string;
+    sourceUrl: string;
+    title?: string;
+    authorName?: string;
+    thumbnailUrl?: string;
+    alreadyInGallery?: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    musicService.pauseIfPlaying();
+  }, []);
 
   // Edit Reel Form State
   const [editTitle, setEditTitle] = useState('');
@@ -304,6 +319,31 @@ export default function ReelsPage() {
     setIsMediaPickerOpen(false);
   };
 
+  const handleResolveReelLink = async () => {
+    if (!newUrl.trim()) {
+      setAddError('Please enter a video URL first');
+      return;
+    }
+    setIsResolvingReel(true);
+    setAddError(null);
+    setReelPreview(null);
+    try {
+      const res = await reelsService.resolveReelLink(newUrl.trim());
+      if (res.success && res.data) {
+        setReelPreview(res.data);
+        if (!newTitle.trim() && res.data.title) {
+          setNewTitle(res.data.title);
+        }
+      } else {
+        setAddError(res.message || 'Could not resolve this reel link');
+      }
+    } catch (err: unknown) {
+      setAddError(err instanceof Error ? err.message : 'Unsupported or invalid reel link');
+    } finally {
+      setIsResolvingReel(false);
+    }
+  };
+
   const handleAddReel = async (e: React.FormEvent) => {
     e.preventDefault();
     setAddError(null);
@@ -317,6 +357,7 @@ export default function ReelsPage() {
         url: newUrl.trim(),
         title: newTitle.trim(),
         caption: newCaption.trim(),
+        thumbnailUrl: reelPreview?.thumbnailUrl,
         category: newCategory,
         isFavorite: newIsFavorite,
       });
@@ -324,6 +365,7 @@ export default function ReelsPage() {
       setNewUrl('');
       setNewTitle('');
       setNewCaption('');
+      setReelPreview(null);
       triggerHeartEffect();
     } catch (err: unknown) {
       setAddError(err instanceof Error ? err.message : 'Failed to save reel');
@@ -934,14 +976,48 @@ export default function ReelsPage() {
                 <label className="text-[11px] font-mono text-[#888888] uppercase block mb-1">
                   Video URL or Reel Link *
                 </label>
-                <input
-                  type="url"
-                  placeholder="https://www.instagram.com/reel/... or Cloudinary URL"
-                  value={newUrl}
-                  onChange={(e) => setNewUrl(e.target.value)}
-                  required
-                  className="w-full px-3.5 py-2.5 rounded-2xl bg-[#141414] border border-white/10 text-xs text-white placeholder-white/30 focus:outline-none focus:border-white/30"
-                />
+                <div className="flex gap-2">
+                  <input
+                    type="url"
+                    placeholder="Instagram Reel, YouTube Shorts, or Facebook video link"
+                    value={newUrl}
+                    onChange={(e) => {
+                      setNewUrl(e.target.value);
+                      if (reelPreview) setReelPreview(null);
+                    }}
+                    required
+                    className="flex-1 px-3.5 py-2.5 rounded-2xl bg-[#141414] border border-white/10 text-xs text-white placeholder-white/30 focus:outline-none focus:border-white/30"
+                  />
+                  <button
+                    type="button"
+                    disabled={isResolvingReel}
+                    onClick={() => void handleResolveReelLink()}
+                    className="px-3.5 py-2 rounded-2xl bg-[#1F1F1F] border border-white/15 text-xs text-white hover:bg-[#2A2A2A] shrink-0 disabled:opacity-50"
+                  >
+                    {isResolvingReel ? 'Checking...' : 'Preview'}
+                  </button>
+                </div>
+
+                {reelPreview && (
+                  <div className="mt-2.5 rounded-2xl border border-white/10 bg-[#141414] p-2.5 flex items-center gap-3">
+                    {reelPreview.thumbnailUrl && (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={reelPreview.thumbnailUrl}
+                        alt={reelPreview.title || 'Reel preview'}
+                        className="h-12 w-12 rounded-xl object-cover shrink-0 border border-white/10"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-mono uppercase text-[#CCCCCC]">
+                        {reelPreview.platform} {reelPreview.alreadyInGallery ? '• Already Saved' : '• Ready to Save'}
+                      </p>
+                      <p className="text-xs text-white truncate">
+                        {reelPreview.title || reelPreview.sourceUrl}
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div>

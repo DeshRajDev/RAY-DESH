@@ -3,6 +3,7 @@ import { authenticate } from '../../middleware/authenticate';
 import { requireCouple } from '../../middleware/authorize';
 import { AuthenticatedRequest } from '../../types';
 import { User } from '../../models/User';
+import { Couple } from '../../models/Couple';
 import { sendSuccess, sendError } from '../../utils/response';
 import { redisService } from '../../services/redis.service';
 
@@ -28,6 +29,9 @@ router.get('/partner', authenticate, requireCouple, async (req: AuthenticatedReq
       partnerJson.name = 'Ray';
     } else if (partnerJson.role === 'partner1' && (partnerJson.name === 'Ray' || partnerJson.name === 'Rey' || !partnerJson.name)) {
       partnerJson.name = 'Desh';
+    }
+    if (partnerJson.profileSongVisibility === 'private') {
+      partnerJson.profileSong = null;
     }
     return sendSuccess(res, partnerJson);
   } catch (err: unknown) {
@@ -67,6 +71,9 @@ router.get('/profiles', authenticate, requireCouple, async (req: AuthenticatedRe
         partnerJson.name = 'Ray';
       } else if (partnerJson.role === 'partner1' && (partnerJson.name === 'Ray' || partnerJson.name === 'Rey' || !partnerJson.name)) {
         partnerJson.name = 'Desh';
+      }
+      if (partnerJson.profileSongVisibility === 'private') {
+        partnerJson.profileSong = null;
       }
     }
 
@@ -112,6 +119,8 @@ router.patch('/profile', authenticate, async (req: AuthenticatedRequest, res: Re
       'bio',
       'birthday',
       'favoriteSong',
+      'profileSong',
+      'profileSongVisibility',
       'favoritePlace',
       'favoriteQuote',
       'favoriteColor',
@@ -125,6 +134,13 @@ router.patch('/profile', authenticate, async (req: AuthenticatedRequest, res: Re
       }
     }
 
+    if (updates.profileSong && typeof updates.profileSong === 'object') {
+      const ps = updates.profileSong as Record<string, unknown>;
+      updates.favoriteSong = ps.title ? `${ps.title}${ps.artist ? ` — ${ps.artist}` : ''}` : '';
+    } else if (updates.profileSong === null) {
+      updates.favoriteSong = '';
+    }
+
     if (req.user!.role === 'partner2' && (updates.name === 'Desh' || updates.name === 'Rey')) {
       updates.name = 'Ray';
     } else if (req.user!.role === 'partner1' && (updates.name === 'Ray' || updates.name === 'Rey')) {
@@ -133,7 +149,11 @@ router.patch('/profile', authenticate, async (req: AuthenticatedRequest, res: Re
 
     const updated = await User.findByIdAndUpdate(req.user!.id, updates, { new: true });
 
-    const userIdsToInvalidate = redisService.getCoupleUserIds(req.couple, req.user!.id);
+    let coupleForCache: any = req.couple;
+    if (!coupleForCache && updated?.coupleId) {
+      coupleForCache = await Couple.findById(updated.coupleId).lean();
+    }
+    const userIdsToInvalidate = redisService.getCoupleUserIds(coupleForCache, req.user!.id);
     await redisService.delMany(userIdsToInvalidate.map((uid) => redisService.userKey(uid, 'profiles')));
 
     // Broadcast updated profile to couple room so partner sees avatar update immediately

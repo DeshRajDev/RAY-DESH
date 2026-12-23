@@ -65,7 +65,22 @@ export default function StoriesPage() {
   const [newStoryCaption, setNewStoryCaption] = useState('');
   const [selectedStickers, setSelectedStickers] = useState<string[]>([]);
   const [selectedMentions, setSelectedMentions] = useState<string[]>([]);
-  const [selectedSong, setSelectedSong] = useState<{ title: string; artist: string }>({ title: '', artist: '' });
+  const [selectedSong, setSelectedSong] = useState<{
+    songId?: string;
+    title: string;
+    artist: string;
+    coverUrl?: string;
+    audioUrl?: string;
+    provider?: string;
+    providerTrackId?: string;
+    startTime: number;
+    duration: number;
+  }>({ title: '', artist: '', startTime: 0, duration: 15 });
+  const [storyAudioBlocked, setStoryAudioBlocked] = useState(false);
+  const [isStoryAudioPlaying, setIsStoryAudioPlaying] = useState(false);
+  const [isPreviewingStoryMusic, setIsPreviewingStoryMusic] = useState(false);
+  const storyAudioRef = useRef<HTMLAudioElement | null>(null);
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
   
   // Movable text overlays state
   const [textOverlays, setTextOverlays] = useState<StoryTextOverlay[]>([]);
@@ -124,6 +139,102 @@ export default function StoriesPage() {
 
     return () => clearInterval(interval);
   }, [activeStoryIndex, isPaused, currentViewingList.length, activeStory]);
+
+  // Synchronized Story Music Playback (stops background music, respects autoplay policy, stops on close/change)
+  useEffect(() => {
+    const audioEl = storyAudioRef.current;
+    if (audioEl) {
+      audioEl.pause();
+      audioEl.src = '';
+    }
+    setStoryAudioBlocked(false);
+    setIsStoryAudioPlaying(false);
+
+    if (activeStoryIndex === null || !activeStory) {
+      return;
+    }
+
+    musicService.pauseIfPlaying();
+
+    const isDirectAudio =
+      Boolean(activeStory.songAudioUrl) &&
+      (activeStory.songProvider === 'jamendo' ||
+        /\.(mp3|wav|ogg|m4a)(\?|$)/i.test(activeStory.songAudioUrl || '') ||
+        (activeStory.songAudioUrl || '').includes('/uploads/'));
+
+    if (isDirectAudio && activeStory.songAudioUrl && typeof window !== 'undefined') {
+      const audio = storyAudioRef.current || new Audio();
+      storyAudioRef.current = audio;
+      audio.src = activeStory.songAudioUrl;
+      audio.currentTime = Math.max(0, activeStory.songStartTime || 0);
+      audio.volume = 0.85;
+      audio
+        .play()
+        .then(() => {
+          setIsStoryAudioPlaying(true);
+          setStoryAudioBlocked(false);
+        })
+        .catch(() => {
+          setIsStoryAudioPlaying(false);
+          setStoryAudioBlocked(true);
+        });
+    }
+
+    return () => {
+      if (storyAudioRef.current) {
+        storyAudioRef.current.pause();
+        storyAudioRef.current.src = '';
+      }
+      setIsStoryAudioPlaying(false);
+    };
+  }, [activeStoryIndex, activeStory]);
+
+  useEffect(() => {
+    if (!storyAudioRef.current) return;
+    if (isPaused && isStoryAudioPlaying) {
+      storyAudioRef.current.pause();
+    } else if (!isPaused && isStoryAudioPlaying && storyAudioRef.current.paused && storyAudioRef.current.src) {
+      storyAudioRef.current.play().catch(() => setStoryAudioBlocked(true));
+    }
+  }, [isPaused, isStoryAudioPlaying]);
+
+  const handleManualStoryAudioPlay = () => {
+    if (!storyAudioRef.current || !activeStory?.songAudioUrl) return;
+    storyAudioRef.current.currentTime = Math.max(0, activeStory.songStartTime || 0);
+    storyAudioRef.current
+      .play()
+      .then(() => {
+        setIsStoryAudioPlaying(true);
+        setStoryAudioBlocked(false);
+      })
+      .catch(() => setStoryAudioBlocked(true));
+  };
+
+  const toggleStoryMusicPreview = () => {
+    if (!selectedSong.audioUrl) return;
+    const isDirect =
+      selectedSong.provider === 'jamendo' ||
+      /\.(mp3|wav|ogg|m4a)(\?|$)/i.test(selectedSong.audioUrl) ||
+      selectedSong.audioUrl.includes('/uploads/');
+    if (!isDirect) return;
+
+    if (isPreviewingStoryMusic && previewAudioRef.current) {
+      previewAudioRef.current.pause();
+      setIsPreviewingStoryMusic(false);
+      return;
+    }
+
+    musicService.pauseIfPlaying();
+    const audio = previewAudioRef.current || new Audio();
+    previewAudioRef.current = audio;
+    audio.src = selectedSong.audioUrl;
+    audio.currentTime = Math.max(0, selectedSong.startTime || 0);
+    audio.onended = () => setIsPreviewingStoryMusic(false);
+    audio
+      .play()
+      .then(() => setIsPreviewingStoryMusic(true))
+      .catch(() => setIsPreviewingStoryMusic(false));
+  };
 
   // Handle optimized file upload
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -212,6 +323,13 @@ export default function StoriesPage() {
       text: textOverlays.length > 0 ? textOverlays[0].text : undefined,
       songTitle: selectedSong.title || undefined,
       songArtist: selectedSong.artist || undefined,
+      songId: selectedSong.songId || undefined,
+      songCoverUrl: selectedSong.coverUrl || undefined,
+      songAudioUrl: selectedSong.audioUrl || undefined,
+      songProvider: selectedSong.provider || undefined,
+      songProviderTrackId: selectedSong.providerTrackId || undefined,
+      songStartTime: selectedSong.startTime || 0,
+      songDuration: selectedSong.duration || validatedDuration,
       caption: newStoryCaption,
       durationSeconds: validatedDuration,
       textOverlays: textOverlays.length > 0 ? textOverlays : undefined,
@@ -219,13 +337,17 @@ export default function StoriesPage() {
       mentions: selectedMentions.length > 0 ? selectedMentions : undefined,
     });
 
+    if (previewAudioRef.current) {
+      previewAudioRef.current.pause();
+      setIsPreviewingStoryMusic(false);
+    }
     setIsCreateModalOpen(false);
     setNewStoryCaption('');
     setNewStoryMediaUrl('');
     setTextOverlays([]);
     setSelectedStickers([]);
     setSelectedMentions([]);
-    setSelectedSong({ title: '', artist: '' });
+    setSelectedSong({ title: '', artist: '', startTime: 0, duration: 15 });
     setDurationSeconds(15);
   };
 
@@ -612,12 +734,29 @@ export default function StoriesPage() {
                 )}
 
                 {activeStory.songTitle && (
-                  <div className="p-3 rounded-2xl bg-black/80 border border-white/20 shadow-xl inline-flex items-center gap-2.5 backdrop-blur-md">
-                    <Music className="h-4 w-4 text-white animate-bounce" />
+                  <div className="p-3 rounded-2xl bg-black/80 border border-white/20 shadow-xl inline-flex items-center gap-2.5 backdrop-blur-md pointer-events-auto">
+                    <Music className={`h-4 w-4 text-white ${isStoryAudioPlaying ? 'animate-bounce' : ''}`} />
                     <div className="text-left">
                       <h5 className="font-serif text-xs text-white">{activeStory.songTitle}</h5>
-                      <p className="text-[10px] text-[#AAAAAA]">{activeStory.songArtist}</p>
+                      <p className="text-[10px] text-[#AAAAAA]">
+                        {activeStory.songArtist}
+                        {typeof activeStory.songStartTime === 'number' && activeStory.songStartTime > 0
+                          ? ` • from ${activeStory.songStartTime}s`
+                          : ''}
+                      </p>
                     </div>
+                    {storyAudioBlocked && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleManualStoryAudioPlay();
+                        }}
+                        className="ml-1 rounded-full bg-white px-2.5 py-1 text-[10px] font-medium text-black"
+                      >
+                        Tap to Play
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -952,9 +1091,19 @@ export default function StoriesPage() {
                 onChange={e => {
                   const song = availableSongs.find(s => s.title === e.target.value);
                   if (song) {
-                    setSelectedSong({ title: song.title, artist: song.artist });
+                    setSelectedSong({
+                      songId: song.id,
+                      title: song.title,
+                      artist: song.artist,
+                      coverUrl: song.coverUrl,
+                      audioUrl: song.audioUrl,
+                      provider: song.provider,
+                      providerTrackId: song.providerTrackId,
+                      startTime: 0,
+                      duration: Math.min(durationSeconds, song.duration || durationSeconds),
+                    });
                   } else {
-                    setSelectedSong({ title: '', artist: '' });
+                    setSelectedSong({ title: '', artist: '', startTime: 0, duration: 15 });
                   }
                 }}
                 className="clay-input h-10 px-3 text-xs bg-[#141414] text-white"
@@ -976,15 +1125,79 @@ export default function StoriesPage() {
               />
             </div>
             {selectedSong.title && (
-              <div className="flex items-center justify-between p-2 rounded-xl bg-white/5 border border-white/10 text-xs">
-                <span className="text-white truncate">🎵 {selectedSong.title} {selectedSong.artist ? `by ${selectedSong.artist}` : ''}</span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedSong({ title: '', artist: '' })}
-                  className="text-[#888] hover:text-white text-xs ml-2"
-                >
-                  Remove
-                </button>
+              <div className="space-y-2 p-2.5 rounded-xl bg-white/5 border border-white/10 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-white truncate">
+                    🎵 {selectedSong.title} {selectedSong.artist ? `by ${selectedSong.artist}` : ''}
+                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {selectedSong.audioUrl &&
+                      (selectedSong.provider === 'jamendo' ||
+                        /\.(mp3|wav|ogg|m4a)(\?|$)/i.test(selectedSong.audioUrl) ||
+                        selectedSong.audioUrl.includes('/uploads/')) && (
+                        <button
+                          type="button"
+                          onClick={toggleStoryMusicPreview}
+                          className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] text-white hover:bg-white/25"
+                        >
+                          {isPreviewingStoryMusic ? 'Stop' : 'Preview'}
+                        </button>
+                      )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (previewAudioRef.current) previewAudioRef.current.pause();
+                        setIsPreviewingStoryMusic(false);
+                        setSelectedSong({ title: '', artist: '', startTime: 0, duration: 15 });
+                      }}
+                      className="text-[#888] hover:text-white text-xs"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+
+                {(selectedSong.provider === 'jamendo' ||
+                  selectedSong.provider === 'youtube' ||
+                  selectedSong.provider === 'youtube_music' ||
+                  /\.(mp3|wav|ogg|m4a)(\?|$)/i.test(selectedSong.audioUrl || '')) && (
+                  <div className="grid grid-cols-2 gap-2 pt-1 border-t border-white/10">
+                    <label className="text-[11px] text-[#AAAAAA]">
+                      Start at: {selectedSong.startTime}s
+                      <input
+                        type="range"
+                        min={0}
+                        max={120}
+                        step={5}
+                        value={selectedSong.startTime}
+                        onChange={(e) =>
+                          setSelectedSong({ ...selectedSong, startTime: Number(e.target.value) })
+                        }
+                        className="w-full accent-white mt-1"
+                      />
+                    </label>
+                    <label className="text-[11px] text-[#AAAAAA]">
+                      Clip: {selectedSong.duration}s
+                      <input
+                        type="range"
+                        min={15}
+                        max={45}
+                        step={5}
+                        value={selectedSong.duration}
+                        onChange={(e) =>
+                          setSelectedSong({ ...selectedSong, duration: Number(e.target.value) })
+                        }
+                        className="w-full accent-white mt-1"
+                      />
+                    </label>
+                  </div>
+                )}
+
+                {(selectedSong.provider === 'spotify' || selectedSong.provider === 'soundcloud') && (
+                  <p className="text-[10px] text-[#AAAAAA]">
+                    Embedded third-party tracks display song attribution on the story; custom audio trimming applies to direct/Jamendo audio.
+                  </p>
+                )}
               </div>
             )}
           </div>

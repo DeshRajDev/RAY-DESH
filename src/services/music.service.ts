@@ -661,7 +661,80 @@ class MusicService {
     });
   }
 
-  // --- Unified Playback Controls (YouTube + Audio) ---
+  public async resolveMusicLink(url: string): Promise<
+    ApiResponse<{
+      platform: 'youtube' | 'youtube_music' | 'spotify' | 'soundcloud' | 'jamendo';
+      providerTrackId: string;
+      title: string;
+      artist: string;
+      album?: string;
+      coverUrl: string;
+      duration: number;
+      audioUrl?: string;
+      embedUrl?: string;
+      shareUrl: string;
+      playableInApp: boolean;
+      playbackType: 'youtube' | 'audio' | 'embed' | 'unavailable';
+      playbackNote?: string;
+      alreadyInLibrary?: boolean;
+      existingSongId?: string;
+    }>
+  > {
+    return ApiClient.post('/music/resolve-link', { url });
+  }
+
+  public async addSongFromLink(payload: {
+    url: string;
+    category?: string;
+    note?: string;
+    isFavorite?: boolean;
+  }): Promise<ApiResponse<{ song: Song; resolved: any }>> {
+    const res = await ApiClient.post<ApiResponse<{ song: Song; resolved: any }>>('/music/from-link', payload);
+    if (res && res.success && res.data?.song) {
+      this.songs.unshift(res.data.song);
+      this.saveSongs();
+      this.notify();
+    }
+    return res;
+  }
+
+  public pauseIfPlaying() {
+    if (this.audioElement && !this.audioElement.paused) {
+      this.audioElement.pause();
+    }
+    if (
+      (this.currentSong?.provider === 'youtube' || this.currentSong?.provider === 'youtube_music') &&
+      this.isPlaying
+    ) {
+      youtubePlayerManager.pause();
+    }
+    this.stopAmbientProgression();
+    if (this.isPlaying) {
+      this.isPlaying = false;
+      this.notifyPlayer();
+    }
+  }
+
+  public getSongEmbedUrl(song?: Song | null): string | null {
+    if (!song) return null;
+    if (song.embedUrl) return song.embedUrl;
+
+    const candidate = song.spotifyUrl || song.shareUrl || song.audioUrl || '';
+    const spotifyMatch = candidate.match(/open\.spotify\.com\/track\/([a-zA-Z0-9]+)/i);
+    if (spotifyMatch) {
+      return `https://open.spotify.com/embed/track/${spotifyMatch[1]}?utm_source=generator&theme=0`;
+    }
+
+    if (candidate.includes('soundcloud.com/')) {
+      return `https://w.soundcloud.com/player/?url=${encodeURIComponent(
+        candidate
+      )}&color=%23111111&auto_play=false&hide_related=true&show_comments=false&show_user=true&visual=true`;
+    }
+
+    return null;
+  }
+
+  // --- Unified Playback Controls (YouTube + Audio + Spotify/SoundCloud Embeds) ---
   public playSong(song: Song) {
     this.currentSong = song;
     this.isPlaying = true;
@@ -672,13 +745,33 @@ class MusicService {
 
     this.stopAmbientProgression();
 
-    if (song.provider === 'youtube' && song.providerTrackId) {
+    // Auto-extract YouTube videoId even from legacy songs that stored embed/watch URL in audioUrl/shareUrl
+    let resolvedYtId = song.providerTrackId;
+    if (!resolvedYtId) {
+      const candidate = song.audioUrl || song.shareUrl || '';
+      const ytMatch = candidate.match(
+        /(?:youtu\.be\/|youtube\.com\/(?:embed\/|shorts\/|watch\?v=))([a-zA-Z0-9_-]{11})/i
+      );
+      if (ytMatch) resolvedYtId = ytMatch[1];
+    }
+
+    const isYouTubeSong =
+      Boolean(resolvedYtId) &&
+      (song.provider === 'youtube' ||
+        song.provider === 'youtube_music' ||
+        (song.audioUrl || '').includes('youtube.com') ||
+        (song.shareUrl || '').includes('youtube.com') ||
+        (song.shareUrl || '').includes('youtu.be'));
+
+    const resolvedEmbedUrl = this.getSongEmbedUrl(song);
+
+    if (isYouTubeSong && resolvedYtId) {
       // Pause any running HTMLAudioElement
       if (this.audioElement) {
         this.audioElement.pause();
       }
 
-      const videoId = song.providerTrackId;
+      const videoId = resolvedYtId;
       youtubePlayerManager.mountPlayer('global-youtube-player-frame', videoId, {
         onReady: () => {
           this.isLoading = false;
@@ -715,6 +808,14 @@ class MusicService {
           this.playNext();
         },
       });
+    } else if (resolvedEmbedUrl) {
+      if (this.audioElement) {
+        this.audioElement.pause();
+      }
+      youtubePlayerManager.pause();
+      this.isLoading = false;
+      this.isPlaying = true;
+      this.notifyPlayer();
     } else if (song.audioUrl && typeof window !== 'undefined') {
       // Pause YouTube player if mounted
       youtubePlayerManager.pause();
@@ -727,12 +828,17 @@ class MusicService {
         this.audioElement.play().catch((err: unknown) => {
           console.warn('[MusicService] Autoplay prevented or stream blocked:', err);
           this.isLoading = false;
-          this.startAmbientProgression();
+          this.isPlaying = false;
+          this.error = 'Tap Play to start audio (browser blocked autoplay or stream unavailable).';
+          this.notifyPlayer();
         });
       }
     } else {
-      this.startAmbientProgression();
       this.isLoading = false;
+      this.isPlaying = false;
+      this.error = 'Playback is unavailable inside Ray for this track.';
+      this.notifyPlayer();
+      return;
     }
 
     this.updateMediaSession(song);
@@ -752,7 +858,7 @@ class MusicService {
     this.isPlaying = !this.isPlaying;
     this.error = null;
 
-    if (this.currentSong?.provider === 'youtube') {
+    if (this.currentSong?.provider === 'youtube' || this.currentSong?.provider === 'youtube_music') {
       if (this.isPlaying) {
         youtubePlayerManager.play();
       } else {
@@ -779,7 +885,7 @@ class MusicService {
     const clamped = Math.max(0, Math.min(seconds, this.duration || 180));
     this.currentTime = clamped;
 
-    if (this.currentSong?.provider === 'youtube') {
+    if (this.currentSong?.provider === 'youtube' || this.currentSong?.provider === 'youtube_music') {
       youtubePlayerManager.seekTo(clamped);
     } else if (this.audioElement && this.currentSong?.audioUrl) {
       this.audioElement.currentTime = clamped;

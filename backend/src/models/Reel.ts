@@ -4,7 +4,7 @@ export interface IReel extends Document {
   coupleId: Types.ObjectId;
   createdBy: Types.ObjectId;
   createdByName: string;
-  platform: 'instagram' | 'facebook' | 'upload';
+  platform: 'instagram' | 'facebook' | 'youtube' | 'upload';
   sourceUrl: string;
   thumbnailUrl?: string;
   mediaAssetId?: Types.ObjectId;
@@ -23,7 +23,7 @@ const reelSchema = new Schema<IReel>(
     coupleId: { type: Schema.Types.ObjectId, ref: 'Couple', required: true, index: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     createdByName: { type: String, default: 'Desh' },
-    platform: { type: String, enum: ['instagram', 'facebook', 'upload'], default: 'instagram', required: true },
+    platform: { type: String, enum: ['instagram', 'facebook', 'youtube', 'upload'], default: 'instagram', required: true },
     sourceUrl: { type: String, required: true, trim: true },
     thumbnailUrl: { type: String, trim: true },
     mediaAssetId: { type: Schema.Types.ObjectId, ref: 'MediaAsset' },

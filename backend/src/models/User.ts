@@ -10,6 +10,18 @@ export interface IUser extends Document {
   bio: string;
   birthday: string;
   favoriteSong?: string;
+  profileSong?: {
+    songId?: string;
+    title: string;
+    artist: string;
+    coverUrl?: string;
+    audioUrl?: string;
+    embedUrl?: string;
+    provider?: string;
+    providerTrackId?: string;
+    shareUrl?: string;
+  } | null;
+  profileSongVisibility?: 'partner' | 'private';
   favoritePlace?: string;
   favoriteQuote?: string;
   favoriteColor?: string;
@@ -35,6 +47,21 @@ const userSchema = new Schema<IUser>(
     bio: { type: String, default: '', trim: true },
     birthday: { type: String, required: true },
     favoriteSong: { type: String, default: '' },
+    profileSong: {
+      type: {
+        songId: { type: String },
+        title: { type: String },
+        artist: { type: String },
+        coverUrl: { type: String },
+        audioUrl: { type: String },
+        embedUrl: { type: String },
+        provider: { type: String },
+        providerTrackId: { type: String },
+        shareUrl: { type: String },
+      },
+      default: null,
+    },
+    profileSongVisibility: { type: String, enum: ['partner', 'private'], default: 'partner' },
     favoritePlace: { type: String, default: '' },
     favoriteQuote: { type: String, default: '' },
     favoriteColor: { type: String, default: '#171717' },

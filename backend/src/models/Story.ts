@@ -15,6 +15,13 @@ export interface IStory extends Document {
   backgroundColor?: string;
   songTitle?: string;
   songArtist?: string;
+  songId?: mongoose.Types.ObjectId;
+  songCoverUrl?: string;
+  songAudioUrl?: string;
+  songProvider?: string;
+  songProviderTrackId?: string;
+  songStartTime?: number;
+  songDuration?: number;
   caption?: string;
   durationSeconds?: number;
   textOverlays?: {
@@ -42,6 +49,13 @@ const storySchema = new Schema<IStory>(
     backgroundColor: { type: String, default: '#111111' },
     songTitle: { type: String },
     songArtist: { type: String },
+    songId: { type: Schema.Types.ObjectId, ref: 'Song' },
+    songCoverUrl: { type: String },
+    songAudioUrl: { type: String },
+    songProvider: { type: String },
+    songProviderTrackId: { type: String },
+    songStartTime: { type: Number, default: 0, min: 0 },
+    songDuration: { type: Number, min: 5, max: 60 },
     caption: { type: String },
     durationSeconds: { type: Number, default: 15, min: 15, max: 45 },
     textOverlays: [

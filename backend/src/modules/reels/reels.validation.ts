@@ -1,10 +1,14 @@
 export interface ParsedReelUrl {
-  platform: 'instagram' | 'facebook';
+  platform: 'instagram' | 'facebook' | 'youtube';
   shortcode?: string;
   sourceUrl: string;
 }
 
-export function parseAndValidateReelUrl(inputUrl: string): { valid: boolean; data?: ParsedReelUrl; error?: string } {
+export function parseAndValidateReelUrl(inputUrl: string): {
+  valid: boolean;
+  data?: ParsedReelUrl;
+  error?: string;
+} {
   if (!inputUrl || typeof inputUrl !== 'string') {
     return { valid: false, error: 'URL is required' };
   }
@@ -18,14 +22,13 @@ export function parseAndValidateReelUrl(inputUrl: string): { valid: boolean; dat
     return { valid: false, error: 'Invalid URL format' };
   }
 
-  // Enforce HTTPS
   if (parsed.protocol !== 'https:') {
     return { valid: false, error: 'URL must use secure HTTPS protocol' };
   }
 
   const host = parsed.hostname.toLowerCase();
 
-  // Validate Instagram
+  // Instagram Reels / Posts
   if (
     host === 'instagram.com' ||
     host === 'www.instagram.com' ||
@@ -33,11 +36,9 @@ export function parseAndValidateReelUrl(inputUrl: string): { valid: boolean; dat
     host.endsWith('.instagram.com')
   ) {
     const pathname = parsed.pathname;
-    // Check for reel, reels, or post
     const reelMatch = pathname.match(/\/(?:reel|reels)\/([a-zA-Z0-9_-]+)/i);
     const postMatch = pathname.match(/\/p\/([a-zA-Z0-9_-]+)/i);
-
-    const shortcode = reelMatch ? reelMatch[1] : (postMatch ? postMatch[1] : undefined);
+    const shortcode = reelMatch ? reelMatch[1] : postMatch ? postMatch[1] : undefined;
 
     if (!shortcode) {
       return {
@@ -56,7 +57,7 @@ export function parseAndValidateReelUrl(inputUrl: string): { valid: boolean; dat
     };
   }
 
-  // Validate Facebook
+  // Facebook Videos / Reels
   if (
     host === 'facebook.com' ||
     host === 'www.facebook.com' ||
@@ -68,7 +69,7 @@ export function parseAndValidateReelUrl(inputUrl: string): { valid: boolean; dat
     const pathname = parsed.pathname;
     const fbVideoMatch = pathname.match(/\/(?:videos|reel|watch)\/([0-9a-zA-Z_-]+)/i);
     const vParam = parsed.searchParams.get('v');
-    const shortcode = fbVideoMatch ? fbVideoMatch[1] : (vParam || undefined);
+    const shortcode = fbVideoMatch ? fbVideoMatch[1] : vParam || undefined;
 
     return {
       valid: true,
@@ -80,8 +81,45 @@ export function parseAndValidateReelUrl(inputUrl: string): { valid: boolean; dat
     };
   }
 
+  // YouTube Shorts & Videos
+  if (
+    host === 'youtube.com' ||
+    host === 'www.youtube.com' ||
+    host === 'm.youtube.com' ||
+    host === 'youtu.be'
+  ) {
+    let videoId: string | undefined;
+    if (host === 'youtu.be') {
+      const seg = parsed.pathname.split('/').filter(Boolean)[0];
+      if (seg && /^[a-zA-Z0-9_-]{11}$/.test(seg)) videoId = seg;
+    } else {
+      const shortsMatch = parsed.pathname.match(/\/shorts\/([a-zA-Z0-9_-]{11})/);
+      const embedMatch = parsed.pathname.match(/\/embed\/([a-zA-Z0-9_-]{11})/);
+      const vParam = parsed.searchParams.get('v');
+      if (shortsMatch) videoId = shortsMatch[1];
+      else if (embedMatch) videoId = embedMatch[1];
+      else if (vParam && /^[a-zA-Z0-9_-]{11}$/.test(vParam)) videoId = vParam;
+    }
+
+    if (!videoId) {
+      return {
+        valid: false,
+        error: 'Please provide a valid YouTube Shorts or YouTube video link',
+      };
+    }
+
+    return {
+      valid: true,
+      data: {
+        platform: 'youtube',
+        shortcode: videoId,
+        sourceUrl: `https://www.youtube.com/watch?v=${videoId}`,
+      },
+    };
+  }
+
   return {
     valid: false,
-    error: 'Unsupported platform. Only official Instagram Reels/Posts and Facebook video links are supported.',
+    error: 'Unsupported platform. Supported: Instagram Reels/Posts, YouTube Shorts/Videos, and Facebook videos.',
   };
 }

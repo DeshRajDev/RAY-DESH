@@ -36,12 +36,23 @@ router.post('/', authenticate, requireCouple, async (req: AuthenticatedRequest, 
       backgroundColor, 
       songTitle, 
       songArtist, 
+      songId,
+      songCoverUrl,
+      songAudioUrl,
+      songProvider,
+      songProviderTrackId,
+      songStartTime = 0,
+      songDuration,
       caption,
       durationSeconds = 15,
       textOverlays = []
     } = req.body;
 
     const validatedDuration = Math.max(15, Math.min(Number(durationSeconds) || 15, 45));
+    const validatedStartTime = Math.max(0, Number(songStartTime) || 0);
+    const validatedSongDuration = songDuration
+      ? Math.max(5, Math.min(Number(songDuration) || validatedDuration, 45))
+      : validatedDuration;
 
     const story = await Story.create({
       coupleId: new mongoose.Types.ObjectId(req.couple!.id),
@@ -52,6 +63,13 @@ router.post('/', authenticate, requireCouple, async (req: AuthenticatedRequest, 
       backgroundColor: backgroundColor || '#111111',
       songTitle,
       songArtist,
+      songId: songId && mongoose.Types.ObjectId.isValid(songId) ? new mongoose.Types.ObjectId(songId) : undefined,
+      songCoverUrl,
+      songAudioUrl,
+      songProvider,
+      songProviderTrackId,
+      songStartTime: validatedStartTime,
+      songDuration: validatedSongDuration,
       caption,
       durationSeconds: validatedDuration,
       textOverlays,

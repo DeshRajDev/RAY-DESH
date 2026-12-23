@@ -26,7 +26,7 @@ const emptySubscribe = () => () => {};
 export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { isAuthenticated, floatingHearts, user, partner } = useApp();
+  const { isAuthenticated, floatingHearts, user, partner, theme } = useApp();
 
   const hasMounted = useSyncExternalStore(
     emptySubscribe,
@@ -89,7 +89,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     Boolean(localStorage.getItem('couple_auth_token') || localStorage.getItem('auth_token'));
 
   if (!hasMounted || (!isAuthenticated && !hasLocalToken)) {
-    return <div className="h-screen h-dvh w-full bg-[#050505]" />;
+    return <div className="h-screen h-dvh w-full bg-[var(--bg-primary)]" />;
   }
 
   return (
@@ -122,7 +122,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </AnimatePresence>
 
       {!showEntrance && !showBirthdayEntrance && (
-        <div className="flex h-screen h-dvh w-full overflow-hidden bg-[#050505] text-[#E5E5E5] select-none antialiased">
+        <div className="flex h-screen h-dvh w-full overflow-hidden bg-[var(--bg-primary)] text-[var(--text-primary)] select-none antialiased">
       {/* Left Desktop Sidebar */}
       <Sidebar />
 
@@ -141,13 +141,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <GrainDissolve
                 src="/icons/ray-desh-img.jpeg"
                 alt="Ray & Desh background portrait"
-                color="#f3efe8"
+                color={theme === 'light' ? '#1e293b' : '#f3efe8'}
                 mode="mono"
                 density={0.85}
                 force={0}
                 focus={[0.5, 0.45]}
               />
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_35%,#050505_95%)]" />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background: 'radial-gradient(circle at center, transparent 35%, var(--bg-primary) 95%)',
+                }}
+              />
             </div>
           </div>
         )}
@@ -159,7 +164,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className={cn(
               'flex-1 min-h-0 w-full',
               isReels
-                ? 'overflow-hidden flex flex-col p-0 h-full w-full bg-black'
+                ? 'preserve-dark overflow-hidden flex flex-col p-0 h-full w-full bg-black'
                 : isChat
                 ? 'overflow-hidden flex flex-col pb-16 md:pb-0'
                 : 'overflow-y-auto pb-24 md:pb-12'

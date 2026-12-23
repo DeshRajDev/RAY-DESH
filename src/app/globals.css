@@ -22,23 +22,24 @@
   }
 
   html.light {
-    --bg-primary: #f5f5f5;
-    --bg-surface: #eeeeee;
-    --bg-card: #ffffff;
-    --bg-card-hover: #fcfcfc;
-    --bg-elevated: #f0f0f0;
-    --bg-input: #ebebeb;
-    --border-subtle: rgba(0, 0, 0, 0.08);
-    --border-prominent: rgba(0, 0, 0, 0.18);
-    --text-primary: #0a0a0a;
-    --text-secondary: #444444;
-    --text-muted: #777777;
-    --text-dim: #aaaaaa;
-    --clay-shadow-outer: 0 10px 25px -10px rgba(0, 0, 0, 0.12), 0 4px 8px -2px rgba(0, 0, 0, 0.06);
-    --clay-shadow-inner: inset 0 1px 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 2px 0 rgba(0, 0, 0, 0.06);
-    --clay-btn-shadow: 0 4px 12px rgba(0, 0, 0, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.9);
-    --clay-btn-active: inset 0 2px 4px rgba(0, 0, 0, 0.15);
-    --clay-input-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.08), 0 1px 1px rgba(255, 255, 255, 0.8);
+    --bg-primary: #eef0f4;
+    --bg-surface: #e4e7ed;
+    --bg-card: #f8f9fb;
+    --bg-card-hover: #ffffff;
+    --bg-elevated: #e8ebf0;
+    --bg-input: #ffffff;
+    --border-subtle: rgba(15, 23, 42, 0.1);
+    --border-prominent: rgba(15, 23, 42, 0.22);
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+    --text-dim: #94a3b8;
+    --clay-shadow-outer: 0 10px 25px -10px rgba(15, 23, 42, 0.1), 0 4px 8px -2px rgba(15, 23, 42, 0.05);
+    --clay-shadow-inner: inset 0 1px 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 2px 0 rgba(15, 23, 42, 0.05);
+    --clay-btn-shadow: 0 4px 12px rgba(15, 23, 42, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.9);
+    --clay-btn-active: inset 0 2px 4px rgba(15, 23, 42, 0.15);
+    --clay-input-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.06), 0 1px 1px rgba(255, 255, 255, 0.9);
+    color-scheme: light;
   }
 }
 
@@ -49,6 +50,7 @@ body {
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-tap-highlight-color: transparent;
   min-height: 100dvh;
+  transition: background-color 0.25s ease, color 0.2s ease;
 }
 
 /* Ensure all media embeds and images never overflow containers */
@@ -241,6 +243,343 @@ img, video, iframe, embed, object {
   background-size: 200% 100%;
   animation: softShimmer 2s infinite ease-in-out;
   border-radius: 0.75rem;
+}
+
+/* ============================================================================
+   SILVER LIGHT THEME (html.light) GLOBAL OVERRIDES
+   Transforms hardcoded dark surfaces/text/borders into Silver Light while
+   keeping .preserve-dark overlays (Reels, photo banners, media viewer) dark.
+   ============================================================================ */
+
+html.light .clay-card-interactive:hover {
+  box-shadow: 0 14px 30px -10px rgba(15, 23, 42, 0.16), var(--clay-shadow-inner);
+}
+
+html.light .clay-btn-primary {
+  background: #111827;
+  color: #ffffff;
+  border-color: rgba(17, 24, 39, 0.9);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16), inset 0 1px 1px rgba(255, 255, 255, 0.15);
+}
+
+html.light .clay-btn-primary:hover {
+  background: #1f2937;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22);
+}
+
+html.light .clay-btn-danger {
+  background: #fee2e2;
+  color: #991b1b;
+  border-color: rgba(220, 38, 38, 0.25);
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.08);
+}
+
+html.light .clay-btn-danger:hover {
+  background: #fecaca;
+}
+
+html.light .clay-input:focus {
+  box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.06), 0 0 0 2px rgba(15, 23, 42, 0.12);
+}
+
+html.light .clay-pill.active {
+  background-color: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.2);
+}
+
+html.light .clay-chat-in {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+}
+
+html.light .clay-chat-out {
+  background: #1e293b;
+  color: #ffffff;
+  border-color: rgba(15, 23, 42, 0.15);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
+}
+
+html.light .clay-skeleton {
+  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+  background-size: 200% 100%;
+}
+
+html.light ::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.18);
+}
+
+html.light ::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.32);
+}
+
+/* Global Silver Light surface overrides (skipping .preserve-dark containers) */
+html.light :is(
+  .bg-\[\#030303\],
+  .bg-\[\#050505\],
+  .bg-\[\#060606\],
+  .bg-\[\#070707\],
+  .bg-\[\#080808\],
+  .bg-\[\#090909\],
+  .bg-\[\#0a0a0a\],
+  .bg-\[\#0A0A0A\],
+  .bg-\[\#0A0A0C\]
+):not(.preserve-dark):not(.preserve-dark *) {
+  background-color: #eef0f4 !important;
+}
+
+html.light :is(
+  .bg-\[\#0A0A0A\]\/60,
+  .bg-\[\#0A0A0A\]\/90,
+  .bg-\[\#0A0A0A\]\/95,
+  .bg-\[\#0B0B0B\]\/95,
+  .bg-\[\#0B0B0D\]\/80,
+  .bg-\[\#0D0D0D\]\/95,
+  .bg-\[\#0F0F0F\]\/95,
+  .bg-\[\#111111\]\/90,
+  .bg-\[\#121212\]\/95,
+  .bg-\[\#161616\]\/95
+):not(.preserve-dark):not(.preserve-dark *) {
+  background-color: rgba(248, 249, 251, 0.92) !important;
+}
+
+html.light :is(
+  .bg-\[\#0b0b0b\],
+  .bg-\[\#0B0B0B\],
+  .bg-\[\#0C0C0C\],
+  .bg-\[\#0d0d0d\],
+  .bg-\[\#0D0D0D\],
+  .bg-\[\#0D0D0F\],
+  .bg-\[\#0e0e0e\],
+  .bg-\[\#0E0E0E\],
+  .bg-\[\#0f0f0f\],
+  .bg-\[\#0F0F0F\],
+  .bg-\[\#0F0F12\],
+  .bg-\[\#101010\],
+  .bg-\[\#111\],
+  .bg-\[\#111111\],
+  .bg-\[\#121212\],
+  .bg-\[\#121214\]
+):not(.preserve-dark):not(.preserve-dark *) {
+  background-color: #f8f9fb !important;
+}
+
+html.light :is(
+  .bg-\[\#141414\],
+  .bg-\[\#141418\],
+  .bg-\[\#151515\],
+  .bg-\[\#161616\],
+  .bg-\[\#171717\],
+  .bg-\[\#181818\],
+  .bg-\[\#1a1a1a\],
+  .bg-\[\#1A1A1A\],
+  .bg-\[\#1c1c1c\],
+  .bg-\[\#1C1C1C\],
+  .bg-\[\#1e1e1e\],
+  .bg-\[\#202020\],
+  .bg-\[\#222\],
+  .bg-\[\#222222\]
+):not(.preserve-dark):not(.preserve-dark *) {
+  background-color: #e6e9ef !important;
+}
+
+html.light :is(.bg-black, .bg-black\/95, .bg-black\/90):not(.preserve-dark):not(.preserve-dark *) {
+  background-color: #f8f9fb !important;
+}
+
+html.light :is(
+  .bg-black\/85,
+  .bg-black\/80,
+  .bg-black\/75,
+  .bg-black\/70,
+  .bg-black\/65,
+  .bg-black\/60,
+  .bg-black\/55,
+  .bg-black\/50,
+  .bg-black\/45,
+  .bg-black\/40,
+  .bg-black\/30,
+  .bg-black\/20,
+  .bg-black\/15,
+  .bg-black\/10
+):not(.preserve-dark):not(.preserve-dark *) {
+  background-color: rgba(255, 255, 255, 0.8) !important;
+}
+
+html.light :is(
+  .bg-white\/5,
+  .bg-white\/10,
+  .bg-white\/15,
+  .bg-white\/20,
+  .bg-white\/25,
+  .bg-white\/30,
+  .bg-white\/40
+):not(.preserve-dark):not(.preserve-dark *) {
+  background-color: rgba(15, 23, 42, 0.06) !important;
+}
+
+html.light :is(.hover\:bg-white\/5, .hover\:bg-white\/10, .hover\:bg-white\/15, .hover\:bg-white\/20):hover:not(.preserve-dark):not(.preserve-dark *) {
+  background-color: rgba(15, 23, 42, 0.1) !important;
+}
+
+html.light :is(.hover\:bg-\[\#141414\], .hover\:bg-\[\#171717\], .hover\:bg-\[\#1a1a1a\], .hover\:bg-\[\#1A1A1A\]):hover:not(.preserve-dark):not(.preserve-dark *) {
+  background-color: #e2e6ee !important;
+}
+
+/* Silver Light gradient stops */
+html.light :is(
+  .from-\[\#0A0A0A\],
+  .from-\[\#0F0F0F\],
+  .from-\[\#141414\],
+  .from-\[\#141418\]\/90,
+  .from-\[\#161616\],
+  .from-\[\#171717\],
+  .from-\[\#181818\],
+  .from-\[\#1A1A1A\],
+  .from-\[\#1c1c1c\],
+  .from-\[\#222222\],
+  .from-\[\#252525\],
+  .from-\[\#282828\],
+  .from-\[\#2A2A2A\],
+  .from-\[\#333333\],
+  .from-black,
+  .from-black\/95,
+  .from-black\/80,
+  .from-black\/70
+):not(.preserve-dark):not(.preserve-dark *) {
+  --tw-gradient-from: #ffffff var(--tw-gradient-from-position) !important;
+}
+
+html.light :is(
+  .via-\[\#0A0A0A\]\/60,
+  .via-\[\#0C0C0C\],
+  .via-\[\#0E0E0E\],
+  .via-\[\#101010\],
+  .via-\[\#101014\]\/95,
+  .via-\[\#1a1a1a\],
+  .via-black\/60,
+  .via-black\/55,
+  .via-black\/50,
+  .via-black\/40,
+  .via-black\/20
+):not(.preserve-dark):not(.preserve-dark *) {
+  --tw-gradient-via: #f3f5f9 var(--tw-gradient-via-position) !important;
+}
+
+html.light :is(
+  .to-\[\#080808\],
+  .to-\[\#0A0A0A\],
+  .to-\[\#0C0C0E\],
+  .to-\[\#0D0D0D\],
+  .to-\[\#111111\],
+  .to-\[\#121212\],
+  .to-\[\#1C1C1C\],
+  .to-black\/70,
+  .to-black\/35,
+  .to-black\/30
+):not(.preserve-dark):not(.preserve-dark *) {
+  --tw-gradient-to: #e8ecf2 var(--tw-gradient-to-position) !important;
+}
+
+/* Active solid white buttons/pills become obsidian dark in Silver Light */
+html.light :is(.bg-white.text-black, .bg-white.text-\[\#050505\]):not(.preserve-dark):not(.preserve-dark *) {
+  background-color: #0f172a !important;
+  color: #ffffff !important;
+}
+
+/* Global Silver Light text overrides */
+html.light :is(
+  .text-white,
+  .text-white\/95,
+  .text-white\/90,
+  .text-\[\#FFFFFF\],
+  .text-\[\#F0F0F0\],
+  .text-\[\#EDEDED\],
+  .text-\[\#EAEAEA\],
+  .text-\[\#E5E5E5\],
+  .text-\[\#E4E4EC\],
+  .text-\[\#E0E0E0\]
+):not(.preserve-dark):not(.preserve-dark *):not(.bg-white.text-black):not(.bg-white.text-\[\#050505\]):not(.clay-btn-primary):not(.clay-chat-out):not(.clay-chat-out *):not(.cloud-sanctuary-cta) {
+  color: #0f172a !important;
+}
+
+html.light :is(
+  .text-white\/85,
+  .text-white\/80,
+  .text-white\/75,
+  .text-\[\#DDDDDD\],
+  .text-\[\#D0D0D0\],
+  .text-\[\#CCCCCC\],
+  .text-\[\#C0C0C0\],
+  .text-\[\#BBBBBB\],
+  .text-\[\#B8B8B8\],
+  .text-\[\#B0B0B0\]
+):not(.preserve-dark):not(.preserve-dark *) {
+  color: #334155 !important;
+}
+
+html.light :is(
+  .text-white\/70,
+  .text-white\/60,
+  .text-white\/50,
+  .text-\[\#AAAAAA\],
+  .text-\[\#9999A8\],
+  .text-\[\#999999\],
+  .text-\[\#888894\]
+):not(.preserve-dark):not(.preserve-dark *) {
+  color: #475569 !important;
+}
+
+html.light :is(
+  .text-white\/40,
+  .text-white\/30,
+  .text-\[\#888888\],
+  .text-\[\#888\],
+  .text-\[\#777784\],
+  .text-\[\#777777\],
+  .text-\[\#777\],
+  .text-\[\#666666\],
+  .text-\[\#555555\],
+  .text-\[\#555\]
+):not(.preserve-dark):not(.preserve-dark *) {
+  color: #64748b !important;
+}
+
+html.light :is(.hover\:text-white, .hover\:text-\[\#E5E5E5\]):hover:not(.preserve-dark):not(.preserve-dark *):not(.clay-btn-primary) {
+  color: #0f172a !important;
+}
+
+/* Global Silver Light border overrides */
+html.light :is(
+  .border-white\/5,
+  .border-white\/10,
+  .border-white\/12,
+  .border-white\/15,
+  .border-\[\#2a2a2a\]
+):not(.preserve-dark):not(.preserve-dark *) {
+  border-color: rgba(15, 23, 42, 0.12) !important;
+}
+
+html.light :is(
+  .border-white\/20,
+  .border-white\/25,
+  .border-white\/30,
+  .border-white\/35,
+  .border-white\/40,
+  .border-white\/50,
+  .border-white\/60,
+  .border-white\/80,
+  .border-white
+):not(.preserve-dark):not(.preserve-dark *) {
+  border-color: rgba(15, 23, 42, 0.22) !important;
+}
+
+html.light input,
+html.light textarea,
+html.light select {
+  color-scheme: light;
 }
 
 /* Dreamy Cloud Animations & Surfaces for "70 Days of Us" */

@@ -50,52 +50,124 @@ export function MiniPlayer() {
     musicService.seekTo(targetSeconds);
   };
 
-  const isYouTube = currentSong?.provider === 'youtube';
+  const resolvedEmbedUrl = musicService.getSongEmbedUrl(currentSong);
+  const isYouTube =
+    currentSong?.provider === 'youtube' ||
+    currentSong?.provider === 'youtube_music' ||
+    Boolean((currentSong?.audioUrl || currentSong?.shareUrl || '').match(/youtu\.be|youtube\.com/i));
+  const isThirdPartyEmbed = Boolean(resolvedEmbedUrl) && !isYouTube;
 
-  // On /music page, the full-size YouTube cinema player handles rendering
-  if (pathname === '/music') {
-    return null;
-  }
+  const isOnMusicPage = pathname === '/music';
+  const [hideMusicDock, setHideMusicDock] = useState(false);
+
+  useEffect(() => {
+    setHideMusicDock(false);
+  }, [currentSong?.id]);
+
+  const showVisibleYouTubePlayer =
+    Boolean(currentSong) &&
+    isYouTube &&
+    ((isOnMusicPage && !hideMusicDock) || (!isOnMusicPage && isVideoExpanded));
 
   return (
-    <AnimatePresence>
-      {currentSong && (
-        <motion.div
-          initial={{ y: 80, opacity: 0, scale: 0.95 }}
-          animate={{ y: 0, opacity: 1, scale: 1 }}
-          exit={{ y: 80, opacity: 0, scale: 0.95 }}
-          transition={{ duration: 0.25, ease: 'easeOut' }}
-          className={`fixed bottom-20 md:bottom-6 right-4 md:right-8 left-4 md:left-auto z-50 pointer-events-auto transition-all duration-300 ${
-            isVideoExpanded ? 'md:w-[480px]' : 'md:w-96'
-          }`}
-        >
-          <div className="relative rounded-3xl border border-white/10 bg-[#0F0F0F]/95 backdrop-blur-xl p-3.5 shadow-[0_15px_35px_-10px_rgba(0,0,0,0.9),inset_0_1px_1px_rgba(255,255,255,0.15)] flex flex-col gap-2.5">
-            {/* Interactive Progress line */}
-            <div
-              onClick={handleSeek}
-              className="group/seek absolute top-0 inset-x-5 h-2.5 -translate-y-1/2 flex items-center cursor-pointer"
-              title="Click to seek"
-            >
-              <div className="w-full h-[2px] group-hover/seek:h-[4px] bg-white/10 overflow-hidden rounded-full transition-all duration-150">
-                <div
-                  className="h-full bg-white transition-all duration-150"
-                  style={{ width: `${Math.min(progress, 100)}%` }}
-                />
-              </div>
+    <>
+      {/* Single Persistent YouTube Player Host across ALL routes (with header bar & Stop/Close X button) */}
+      <div
+        className={
+          showVisibleYouTubePlayer
+            ? isOnMusicPage
+              ? 'fixed bottom-20 md:bottom-6 right-4 md:right-8 w-[270px] sm:w-[340px] z-50 rounded-2xl overflow-hidden bg-[#0F0F0F]/95 border border-white/20 shadow-2xl pointer-events-auto backdrop-blur-xl'
+              : 'fixed bottom-44 md:bottom-28 right-4 md:right-8 left-4 md:left-auto md:w-[480px] z-50 rounded-2xl overflow-hidden bg-[#0F0F0F]/95 border border-white/15 shadow-2xl pointer-events-auto backdrop-blur-xl'
+            : 'fixed -left-[9999px] -top-[9999px] w-[240px] h-[135px] pointer-events-none overflow-hidden'
+        }
+      >
+        {showVisibleYouTubePlayer && currentSong && (
+          <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-white/10 bg-black/70">
+            <span className="text-[11px] font-medium text-white truncate flex-1">
+              {currentSong.title}
+            </span>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={togglePlay}
+                className="p-1 rounded-full text-white/80 hover:text-white hover:bg-white/10"
+                title={isPlaying ? 'Pause' : 'Play'}
+              >
+                {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (isOnMusicPage) setHideMusicDock(true);
+                  else setIsVideoExpanded(false);
+                }}
+                className="p-1 rounded-full text-white/80 hover:text-white hover:bg-white/10"
+                title="Minimize video (keep audio playing)"
+              >
+                <Minimize2 className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={closePlayer}
+                className="p-1 rounded-full text-white/80 hover:text-red-400 hover:bg-red-500/15"
+                title="Stop & Close Player"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             </div>
+          </div>
+        )}
+        <div
+          className={
+            showVisibleYouTubePlayer
+              ? isOnMusicPage
+                ? 'w-full aspect-video bg-black'
+                : 'w-full h-52 bg-black'
+              : 'w-full h-full'
+          }
+        >
+          <div id="global-youtube-player-frame" className="w-full h-full" />
+        </div>
+      </div>
 
-            {/* Official YouTube Video IFrame Container (Compliant with YouTube ToS) */}
-            <div
-              className={`relative overflow-hidden rounded-2xl bg-black border border-white/10 transition-all duration-300 ${
-                isYouTube
-                  ? isVideoExpanded
-                    ? 'h-52 w-full block'
-                    : 'h-0 w-0 opacity-0 overflow-hidden pointer-events-none'
-                  : 'hidden'
+      {!isOnMusicPage && (
+        <AnimatePresence>
+          {currentSong && (
+            <motion.div
+              initial={{ y: 80, opacity: 0, scale: 0.95 }}
+              animate={{ y: 0, opacity: 1, scale: 1 }}
+              exit={{ y: 80, opacity: 0, scale: 0.95 }}
+              transition={{ duration: 0.25, ease: 'easeOut' }}
+              className={`fixed bottom-20 md:bottom-6 right-4 md:right-8 left-4 md:left-auto z-50 pointer-events-auto transition-all duration-300 ${
+                isVideoExpanded ? 'md:w-[480px]' : 'md:w-96'
               }`}
             >
-              <div id="global-youtube-player-frame" className="w-full h-full" />
-            </div>
+              <div className="relative rounded-3xl border border-white/10 bg-[#0F0F0F]/95 backdrop-blur-xl p-3.5 shadow-[0_15px_35px_-10px_rgba(0,0,0,0.9),inset_0_1px_1px_rgba(255,255,255,0.15)] flex flex-col gap-2.5">
+                {/* Interactive Progress line */}
+                <div
+                  onClick={handleSeek}
+                  className="group/seek absolute top-0 inset-x-5 h-2.5 -translate-y-1/2 flex items-center cursor-pointer"
+                  title="Click to seek"
+                >
+                  <div className="w-full h-[2px] group-hover/seek:h-[4px] bg-white/10 overflow-hidden rounded-full transition-all duration-150">
+                    <div
+                      className="h-full bg-white transition-all duration-150"
+                      style={{ width: `${Math.min(progress, 100)}%` }}
+                    />
+                  </div>
+                </div>
+
+                {isThirdPartyEmbed && resolvedEmbedUrl && (
+                  <div className="overflow-hidden rounded-2xl border border-white/10 bg-black">
+                    <iframe
+                      src={resolvedEmbedUrl}
+                      title={currentSong?.title || 'Embedded Music Player'}
+                      className="w-full h-[80px] border-0"
+                      allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                      loading="lazy"
+                    />
+                  </div>
+                )}
 
             <div className="flex items-center justify-between gap-2 pt-0.5">
               {/* Song Cover & Info (Audio-first experience) */}
@@ -261,5 +333,7 @@ export function MiniPlayer() {
         </motion.div>
       )}
     </AnimatePresence>
+      )}
+    </>
   );
 }

@@ -18,6 +18,7 @@ export interface ISong extends Document {
   playCount: number;
   provider?: string;
   providerTrackId?: string;
+  embedUrl?: string;
   licenseUrl?: string;
   shareUrl?: string;
   createdAt: Date;
@@ -43,6 +44,7 @@ const songSchema = new Schema<ISong>(
     playCount: { type: Number, default: 0 },
     provider: { type: String, default: 'custom' },
     providerTrackId: { type: String },
+    embedUrl: { type: String },
     licenseUrl: { type: String },
     shareUrl: { type: String },
   },

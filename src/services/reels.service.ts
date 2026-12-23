@@ -69,13 +69,28 @@ class ReelsService {
     return { success: true, data: filtered };
   }
 
+  public async resolveReelLink(url: string): Promise<
+    ApiResponse<{
+      platform: 'instagram' | 'facebook' | 'youtube';
+      shortcode?: string;
+      sourceUrl: string;
+      title?: string;
+      authorName?: string;
+      thumbnailUrl?: string;
+      alreadyInGallery?: boolean;
+    }>
+  > {
+    return apiClient.post('/reels/resolve-link', { url });
+  }
+
   public async addReel(payload: {
     url: string;
     title?: string;
     caption?: string;
+    thumbnailUrl?: string;
     category?: string;
     isFavorite?: boolean;
-    platform?: 'instagram' | 'facebook';
+    platform?: 'instagram' | 'facebook' | 'youtube';
   }): Promise<ApiResponse<Reel>> {
     const cleanUrl = payload.url.trim();
 

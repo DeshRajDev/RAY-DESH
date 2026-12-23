@@ -73,7 +73,7 @@ export default function WishesPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6 pb-24">
       {/* Top Image Banner Section */}
-      <div className="relative overflow-hidden border border-white/15 bg-black shadow-2xl h-44 sm:h-56 p-4 sm:p-5">
+      <div className="preserve-dark relative overflow-hidden border border-white/15 bg-black shadow-2xl h-44 sm:h-56 p-4 sm:p-5">
         <div
           aria-hidden="true"
           className="absolute inset-0 bg-cover bg-center bg-no-repeat"

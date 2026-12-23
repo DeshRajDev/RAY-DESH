@@ -68,10 +68,65 @@ router.get('/', authenticate, requireCouple, async (req: AuthenticatedRequest, r
   }
 });
 
+// POST resolve reel link (preview & metadata before saving)
+router.post('/resolve-link', authenticate, requireCouple, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { url } = req.body;
+    const validation = parseAndValidateReelUrl(url);
+    if (!validation.valid || !validation.data) {
+      return sendError(res, validation.error || 'Invalid video link', 400);
+    }
+
+    const { platform, shortcode, sourceUrl } = validation.data;
+    const existing = await Reel.findOne({
+      coupleId: req.couple!.id,
+      $or: [{ sourceUrl }, ...(shortcode ? [{ shortcode, platform }] : [])],
+    })
+      .select('_id')
+      .lean();
+
+    let title = '';
+    let authorName = '';
+    let thumbnailUrl =
+      platform === 'youtube' && shortcode
+        ? `https://i.ytimg.com/vi/${shortcode}/hqdefault.jpg`
+        : undefined;
+
+    if (platform === 'youtube' && shortcode) {
+      try {
+        const oembedRes = await fetch(
+          `https://www.youtube.com/oembed?url=${encodeURIComponent(sourceUrl)}&format=json`
+        );
+        if (oembedRes.ok) {
+          const oembed: any = await oembedRes.json();
+          title = oembed?.title || '';
+          authorName = oembed?.author_name || '';
+          thumbnailUrl = oembed?.thumbnail_url || thumbnailUrl;
+        }
+      } catch {
+        // Fallback to default YouTube thumbnail
+      }
+    }
+
+    return sendSuccess(res, {
+      platform,
+      shortcode,
+      sourceUrl,
+      title,
+      authorName,
+      thumbnailUrl,
+      alreadyInGallery: Boolean(existing),
+    });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Failed to resolve reel link';
+    return sendError(res, msg, 400);
+  }
+});
+
 // POST add reel to gallery
 router.post('/', authenticate, requireCouple, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { url, title, caption, category = 'romantic', isFavorite = false } = req.body;
+    const { url, title, caption, thumbnailUrl, category = 'romantic', isFavorite = false } = req.body;
 
     const validation = parseAndValidateReelUrl(url);
     if (!validation.valid || !validation.data) {
@@ -93,12 +148,19 @@ router.post('/', authenticate, requireCouple, async (req: AuthenticatedRequest, 
       return sendError(res, 'This reel is already saved in our gallery!', 409);
     }
 
+    const resolvedThumb =
+      thumbnailUrl ||
+      (platform === 'youtube' && shortcode
+        ? `https://i.ytimg.com/vi/${shortcode}/hqdefault.jpg`
+        : undefined);
+
     const reel = await Reel.create({
       coupleId: req.couple!.id,
       createdBy: req.user!.id,
       createdByName: req.user!.name || 'Desh',
       platform,
       sourceUrl,
+      thumbnailUrl: resolvedThumb,
       shortcode,
       title: title || '',
       caption: caption || '',

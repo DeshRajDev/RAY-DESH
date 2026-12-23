@@ -185,7 +185,7 @@ export default function DashboardPage() {
         {/* Prominent 11:11 Wishes Link above main home content */}
         <Link
           href="/wishes"
-          className="group relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl border border-white/20 bg-black px-5 py-4 text-white shadow-lg transition-all hover:border-white/40"
+          className="preserve-dark group relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl border border-white/20 bg-black px-5 py-4 text-white shadow-lg transition-all hover:border-white/40"
         >
           <div
             aria-hidden="true"

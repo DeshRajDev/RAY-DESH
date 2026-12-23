@@ -104,21 +104,33 @@ class YouTubePlayerManager {
       return;
     }
 
-    const container = document.getElementById(containerId);
+    // Wait briefly for React to mount the container if called right after setting currentSong
+    let container = document.getElementById(containerId);
     if (!container) {
+      for (let attempt = 0; attempt < 25; attempt++) {
+        await new Promise((r) => setTimeout(r, 50));
+        container = document.getElementById(containerId);
+        if (container) break;
+      }
+    }
+    if (!container) {
+      callbacks.onError?.(-1, 'Music player container is not ready.');
       return;
     }
 
-    // If player already exists, load the new video directly
+    // Only reuse existing player if its iframe is still attached inside this exact container
     if (this.player && typeof this.player.loadVideoById === 'function') {
       try {
-        this.player.loadVideoById(videoId);
-        this.player.setVolume(this.currentVolume);
-        if (this.isMuted) this.player.mute();
-        else this.player.unMute();
-        return;
+        const iframe = typeof this.player.getIframe === 'function' ? this.player.getIframe() : null;
+        if (iframe && document.body.contains(iframe) && container.contains(iframe)) {
+          this.player.loadVideoById(videoId);
+          this.player.setVolume(this.currentVolume);
+          if (this.isMuted) this.player.mute();
+          else this.player.unMute();
+          return;
+        }
       } catch {
-        this.destroy();
+        // Fall through to recreate player
       }
     }
 

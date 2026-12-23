@@ -42,11 +42,6 @@ export function ExternalVideoEmbed({
   const [isIframeReady, setIsIframeReady] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
 
-  useEffect(() => {
-    if (isActive && !isLoaded) {
-      setIsLoaded(true);
-    }
-  }, [isActive, isLoaded]);
   const containerRef = useRef<HTMLDivElement>(null);
   const isDirectVideo =
     platform === 'upload' ||
@@ -54,16 +49,40 @@ export function ExternalVideoEmbed({
     url.endsWith('.webm') ||
     url.endsWith('.mov') ||
     url.includes('/uploads/') ||
-    (!url.includes('instagram.com') && !url.includes('facebook.com') && !url.includes('fb.watch'));
+    (!url.includes('instagram.com') &&
+      !url.includes('facebook.com') &&
+      !url.includes('fb.watch') &&
+      !url.includes('youtube.com') &&
+      !url.includes('youtu.be'));
+
+  useEffect(() => {
+    if (isActive && !isLoaded) {
+      setIsLoaded(true);
+    } else if (!isActive && !isDirectVideo && isLoaded) {
+      setIsLoaded(false);
+      setIsIframeReady(false);
+    }
+  }, [isActive, isLoaded, isDirectVideo]);
 
   // Extract platform and shortcode if not provided
-  const detectedPlatform: ReelPlatform = platform || (url.includes('facebook.com') || url.includes('fb.watch') ? 'facebook' : isDirectVideo ? 'upload' : 'instagram');
-  
+  const detectedPlatform: ReelPlatform =
+    platform ||
+    (url.includes('youtube.com') || url.includes('youtu.be')
+      ? 'youtube'
+      : url.includes('facebook.com') || url.includes('fb.watch')
+      ? 'facebook'
+      : isDirectVideo
+      ? 'upload'
+      : 'instagram');
+
   let shortcode = initialShortcode;
   let isPost = false;
 
   if (!shortcode && url) {
-    if (url.includes('/p/')) {
+    if (detectedPlatform === 'youtube') {
+      const ytMatch = url.match(/(?:youtu\.be\/|youtube\.com\/(?:shorts\/|embed\/|watch\?v=))([a-zA-Z0-9_-]{11})/i);
+      if (ytMatch) shortcode = ytMatch[1];
+    } else if (url.includes('/p/')) {
       const pMatch = url.match(/\/p\/([a-zA-Z0-9_-]+)/i);
       if (pMatch) {
         shortcode = pMatch[1];
@@ -83,8 +102,12 @@ export function ExternalVideoEmbed({
   let embedSrc = '';
   if (isDirectVideo) {
     embedSrc = url;
+  } else if (detectedPlatform === 'youtube' && shortcode) {
+    embedSrc = `https://www.youtube.com/embed/${shortcode}?autoplay=${isActive ? 1 : 0}&mute=${
+      isMuted ? 1 : 0
+    }&playsinline=1&rel=0&modestbranding=1`;
   } else if (detectedPlatform === 'instagram' && shortcode) {
-    embedSrc = isPost 
+    embedSrc = isPost
       ? `https://www.instagram.com/p/${shortcode}/embed/`
       : `https://www.instagram.com/reel/${shortcode}/embed/`;
   } else if (detectedPlatform === 'facebook') {
@@ -202,7 +225,14 @@ export function ExternalVideoEmbed({
               rel="noopener noreferrer"
               className="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-xl bg-white text-black text-xs font-medium shadow-[0_4px_12px_rgba(255,255,255,0.2)] hover:bg-[#E5E5E5] transition-all"
             >
-              <span>Open on {detectedPlatform === 'instagram' ? 'Instagram' : 'Facebook'}</span>
+              <span>
+                Open on{' '}
+                {detectedPlatform === 'instagram'
+                  ? 'Instagram'
+                  : detectedPlatform === 'youtube'
+                  ? 'YouTube'
+                  : 'Facebook'}
+              </span>
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
             <button
